@@ -1355,7 +1355,7 @@ function liveRunHTML(g){
  const cnt={};pl.forEach(p=>{const k=lgKey(p.name);cnt[k]=(cnt[k]||0)+1});const nDup=pl.filter(p=>cnt[lgKey(p.name)]>1).length;
  const perQ=[...Array(n).keys()].map(i=>{let c=0,t=0;took.forEach(p=>{const ch=(p.marks_str||"")[i];if(ch==="c")c++;if(ch==="c"||ch==="x")t++});return {c,t}});
  const prof=g.collect_profile,av=mean(mk),view=rsView(g.id,pl,n);
- const rows=view.map((p,i)=>`<tr class="${sel.has(p.player_id)?"rsel":""}${p.answered?"":" noans"}"><td><input type="checkbox" data-chg="rsel" data-g="${g.id}" data-p="${p.player_id}" ${sel.has(p.player_id)?"checked":""} aria-label="Select ${esc(p.name||"")}"></td><td>${i+1}</td><td>${esc(p.name||"")}${cnt[lgKey(p.name)]>1?' <small class="dupetag">repeated</small>':""}</td><td>${esc(p.research_id||p.student_no||"-")}</td><td>${p.is_guest?"Guest":"Registered"}</td><td>${p.answered}/${n}</td><td><b>${p.marks}</b>/${n}</td><td>${p.answered?Math.round(100*p.marks/(n||1))+"%":"-"}</td><td>${p.score}</td>${g.ask_confidence?`<td>${p.avg_confidence??"-"}</td>`:""}${prof?`<td>${esc(p.g_subject||"-")}</td><td>${esc(p.g_study_level||"-")}</td><td>${p.g_year??"-"}</td><td>${esc(p.g_locality||"-")}</td><td>${esc(p.g_gender||"-")}</td><td>${esc(p.g_native||"-")}</td><td>${p.g_consent==null?"-":p.g_consent?"Yes":"No"}</td>`:""}</tr>`).join("");
+ const rows=view.map((p,i)=>`<tr class="${sel.has(p.player_id)?"rsel":""}${p.answered?"":" noans"}"><td><input type="checkbox" data-chg="rsel" data-g="${g.id}" data-p="${p.player_id}" ${sel.has(p.player_id)?"checked":""} aria-label="Select ${esc(p.name||"")}"></td><td>${i+1}</td><td>${rsName(g.id,p)}${cnt[lgKey(p.name)]>1?' <small class="dupetag">repeated</small>':""}</td><td>${esc(p.research_id||p.student_no||"-")}</td><td>${p.is_guest?"Guest":"Registered"}</td><td>${p.answered}/${n}</td><td><b>${p.marks}</b>/${n}</td><td>${p.answered?Math.round(100*p.marks/(n||1))+"%":"-"}</td><td>${p.score}</td>${g.ask_confidence?`<td>${p.avg_confidence??"-"}</td>`:""}${prof?`<td>${esc(p.g_subject||"-")}</td><td>${esc(p.g_study_level||"-")}</td><td>${p.g_year??"-"}</td><td>${esc(p.g_locality||"-")}</td><td>${esc(p.g_gender||"-")}</td><td>${esc(p.g_native||"-")}</td><td>${p.g_consent==null?"-":p.g_consent?"Yes":"No"}</td>`:""}</tr>`).join("");
  const cols=9+(g.ask_confidence?1:0)+(prof?7:0);
  return `<div class="card stack liverun" id="run-${g.id}">
  <div><b>Live run · ${fmtDT(g.created_at)}</b><div class="muted small">Code ${esc(g.code||"")} · ${g.self_paced?"Own pace":"Together"} · ${g.phase==="ended"?"Finished":"Still running"}${g.host_name?` · hosted by ${esc(g.host_name)}`:""}</div></div>
@@ -1370,7 +1370,8 @@ function liveRunHTML(g){
  ${nDup?`<p class="rs-warn">${nDup} rows share a name with another row (marked <b>repeated</b>). Use <b>Select repeated names</b> to pick the extra copies, keeping the one with the most answers.</p>`:""}
  ${rsCtl(g.id,view.length,pl.length)}
  <div class="actions rs-acts"><span class="muted small">Select:</span><button class="soft" data-act="rsmark" data-g="${g.id}" data-m="all">All</button><button class="soft" data-act="rsmark" data-g="${g.id}" data-m="none">None</button><button class="soft" data-act="rsmark" data-g="${g.id}" data-m="empty">No answers</button>${nDup?`<button class="soft" data-act="rsmark" data-g="${g.id}" data-m="dupe">Repeated names</button>`:""}
-  <button class="outline danger" data-act="rsremove" data-g="${g.id}" id="rsrm-${g.id}" ${sel.size?"":"disabled"}>Remove selected (${sel.size})</button><button class="soft" data-act="rscsv" data-g="${g.id}">Download CSV</button></div>
+  <button class="outline danger" data-act="rsremove" data-g="${g.id}" id="rsrm-${g.id}" ${sel.size?"":"disabled"}>Remove selected (${sel.size})</button><button class="soft" data-act="rscsv" data-g="${g.id}">Download CSV</button><button class="soft" data-act="rsanscsv" data-g="${g.id}">Download answers (detailed)</button></div>
+ <p class="muted small">Tap a student's name to see every answer, the correct answer and the confidence they chose.</p>
  <div style="overflow:auto"><table class="rs-table"><thead><tr><th><span class="sr-only">Select</span></th><th>S.No</th><th>Name</th><th>Roll no. / Research ID</th><th>Type</th><th>Answered</th><th>Marks</th><th>%</th><th>Points</th>${g.ask_confidence?"<th>Confidence (1-10)</th>":""}${prof?"<th>Subject</th><th>Study level</th><th>Year</th><th>Rural/Urban</th><th>Gender</th><th>Native</th><th>Consent</th>":""}</tr></thead>
  <tbody>${rows||`<tr><td colspan="${cols}" class="muted">${pl.length?"Nobody matches this filter.":"Nobody joined this run."}</td></tr>`}</tbody></table></div></div>`}
 function rsSync(gid){const sel=RSEL[gid]||new Set(),b=$("rsrm-"+gid);if(b){b.disabled=!sel.size;b.textContent=`Remove selected (${sel.size})`}
@@ -1395,6 +1396,44 @@ Object.assign(ACT,{
   const head=["S.No","Name","Roll no. / Research ID","Type","Answered","Marks","Total","%","Points",...(g.ask_confidence?["Avg confidence (1-10)"]:[]),...(prof?["Subject","Study level","Year","Rural/Urban","Gender","Native","Consent"]:[]),...[...Array(n).keys()].map(i=>`Q${i+1}`)];
   const lab={c:"Right",x:"Wrong","-":"No answer"};
   download(`live_results_${String(g.title||"quiz").replace(/[^a-z0-9]+/gi,"_")}_${String(g.created_at||"").slice(0,10)}_${g.code||""}.csv`,"﻿"+[csvLine(head),...pl.map((p,i)=>csvLine([i+1,p.name||"",p.research_id||p.student_no||"",p.is_guest?"Guest":"Registered",p.answered,p.marks,n,p.answered?Math.round(100*p.marks/(n||1)):"",p.score,...(g.ask_confidence?[p.avg_confidence??""]:[]),...(prof?[p.g_subject||"",p.g_study_level||"",p.g_year??"",p.g_locality||"",p.g_gender||"",p.g_native||"",p.g_consent==null?"":p.g_consent?"Yes":"No"]:[]),...[...(p.marks_str||"")].map(ch=>lab[ch]||"")]))].join("\r\n"))}});
+/* ---------- v18: one student's answers, question by question (tap a name in Results) ---------- */
+function v18msg(e){return /function|schema cache|PGRST202/i.test(`${e.message} ${e.code}`)?"This needs the database update: run database/schema_v18.sql in Supabase (SQL Editor).":e.message}
+function rsName(gid,p){return gid&&p.player_id?`<button type="button" class="rs-name" data-act="rsdetail" data-g="${gid}" data-p="${p.player_id}" title="See this student's answers">${esc(p.name||"Player")}</button>`:esc(p.name||"")}
+const SD_TYPE={mcq:"MCQ",tf:"True / False",ar:"Assertion–Reason",match:"Matching"};
+function sdOpen(html){let d=$("sdDialog");
+ if(!d){d=document.createElement("dialog");d.id="sdDialog";d.className="dialog sd-dialog";d.addEventListener("click",e=>{if(e.target===d)d.close()});document.body.appendChild(d)}
+ d.classList.remove("only");d.innerHTML=html;if(!d.open)d.showModal();d.querySelector("h3")?.focus();d.scrollTop=0}
+function sdHTML(rows){
+ const f=rows[0]||{},n=rows.length,c=rows.filter(r=>r.result==="Right").length,w=rows.filter(r=>r.result==="Wrong").length,na=n-c-w;
+ const cf=rows.filter(r=>r.confidence!=null),avg=cf.length?mean(cf.map(r=>r.confidence)):null;
+ const cR=mean(cf.filter(r=>r.result==="Right").map(r=>r.confidence)),cW=mean(cf.filter(r=>r.result==="Wrong").map(r=>r.confidence));
+ const cw=rows.filter(r=>r.result==="Wrong"&&r.confidence>=8).length;
+ const ans=r=>r.student_answer==null?'<span class="muted">-</span>':r.q_type==="match"?esc(r.student_answer).replaceAll("; ","<br>"):esc(r.student_answer);
+ const key=r=>r.q_type==="match"?esc(r.correct_answer||"").replaceAll("; ","<br>"):esc(r.correct_answer||"");
+ return `<div class="dialogtop"><div><div class="eyebrow">STUDENT ANSWERS</div><h3 tabindex="-1" style="margin:4px 0;outline:none">${esc(f.player||"Student")}</h3>
+  <div class="muted small">${esc(f.quiz||"")}${f.code?` · Code ${esc(f.code)}`:""}${f.quiz_date?` · ${fmtDT(f.quiz_date)}`:""}${f.research_id?` · ${esc(f.research_id)}`:""}</div></div>
+  <button type="button" class="x" data-act="sdclose" aria-label="Close">×</button></div>
+ ${n?`<div class="sd-stats">
+  <div class="statbox"><b>${c} / ${n}</b><span>Right</span></div><div class="statbox"><b>${w}</b><span>Wrong</span></div><div class="statbox"><b>${na}</b><span>No answer</span></div>
+  <div class="statbox"><b>${fx(avg,1)}</b><span>Average confidence (1-10)</span></div><div class="statbox"><b>${cw}</b><span>Wrong but confidence 8-10</span></div></div>
+  ${cf.length?`<p class="muted small">Average confidence on right answers ${fx(cR,1)} · on wrong answers ${fx(cW,1)}</p>`:""}
+  <label class="sd-only"><input type="checkbox" data-chg="sdonly"> Show only wrong and unanswered questions</label>
+  <div style="overflow:auto"><table class="sd-table"><thead><tr><th>Q</th><th>Question</th><th>Their answer</th><th>Correct answer</th><th>Result</th><th>Confidence</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr class="${r.result==="Right"?"ok":r.result==="Wrong"?"bad":"na"}"><td class="sd-q"><b>Q${r.q_no}</b> <span class="sd-ty">${SD_TYPE[r.q_type]||esc(r.q_type||"")}</span></td><td class="sd-qt">${esc(r.question||"")}</td>
+   <td data-l="Their answer">${ans(r)}${r.pairs_total!=null&&r.pairs_right!=null?`<div class="small muted">${r.pairs_right} of ${r.pairs_total} pairs right</div>`:""}</td><td data-l="Correct answer">${key(r)}</td>
+   <td class="sd-res"><b>${r.result==="Right"?"✓ Right":r.result==="Wrong"?"✗ Wrong":"No answer"}</b></td>
+   <td data-l="Confidence">${r.confidence??"-"}${r.result==="Wrong"&&r.confidence>=8?' <small class="dupetag">confident but wrong</small>':""}</td></tr>`).join("")}
+  </tbody></table></div>`:`<p class="muted">No questions found for this player.</p>`}`}
+Object.assign(ACT,{
+ async rsdetail(el){const r=await db.rpc("live_answer_detail",{p_game:el.dataset.g,p_player:el.dataset.p});
+  if(r.error)return toast(v18msg(r.error));sdOpen(sdHTML(r.data||[]))},
+ sdclose(){$("sdDialog")?.close()},
+ async rsanscsv(el){const gid=el.dataset.g,g=LIVERES[gid]||{};const r=await db.rpc("live_answer_detail",{p_game:gid});
+  if(r.error)return toast(v18msg(r.error));const rows=r.data||[];if(!rows.length)return toast("No answers in this run yet.");
+  const head=["Name / roll no","Research ID","Q no","Type","Skill","Question","Student answer","Correct answer","Result","Confidence (1-10)","Pairs right","Pairs total","Answered at"];
+  download(`live_answers_${String(g.title||rows[0].quiz||"quiz").replace(/[^a-z0-9]+/gi,"_")}_${String(g.created_at||rows[0].quiz_date||"").slice(0,10)}_${g.code||rows[0].code||""}.csv`,
+   "﻿"+[csvLine(head),...rows.map(x=>csvLine([x.player,x.research_id,x.q_no,String(x.q_type||"").toUpperCase(),x.skill,x.question,x.student_answer,x.correct_answer,x.result,x.confidence,x.pairs_right,x.pairs_total,x.answered_at?fmtDT(x.answered_at):""]))].join("\r\n"))}});
+CHG.sdonly=el=>{$("sdDialog")?.classList.toggle("only",el.checked)};
 const ctxLabel=c=>c==="pre"?"Before pre-test":c==="post"?"Before post-test":c?.startsWith("int:")?"Before an intervention":"-";
 async function perfPage(){
  const [acts,atts,st]=await Promise.all([ok(db.from("activities").select("id,purpose,kind")),fetchAll("activity_attempts","student_id,activity_id,pct,status,attempt_no"),roster()]);
@@ -1723,7 +1762,7 @@ function guestReportHTML(rows,total,gid){
   ${gid?rsCtl(gid,view.length,rows.length):""}
   ${can?`<div class="actions rs-acts"><span class="muted small">Select:</span><button class="soft" data-act="rsmark" data-g="${gid}" data-m="all">All</button><button class="soft" data-act="rsmark" data-g="${gid}" data-m="none">None</button><button class="soft" data-act="rsmark" data-g="${gid}" data-m="empty">No answers</button>${nDup?`<button class="soft" data-act="rsmark" data-g="${gid}" data-m="dupe">Repeated names</button>`:""}<button class="outline danger" data-act="rsremove" data-g="${gid}" id="rsrm-${gid}" ${sel.size?"":"disabled"}>Remove selected (${sel.size})</button></div>`:""}
   <div style="overflow:auto"><table class="rs-table"><thead><tr>${can?'<th><span class="sr-only">Select</span></th>':""}<th>S.No</th><th>Name</th><th>Guest</th><th>Marks</th><th>Subject</th><th>Study level</th><th>Year</th><th>Rural/Urban</th><th>Gender</th><th>Native</th><th>Consent</th><th>Confidence (1-10)</th><th>Band</th></tr></thead><tbody>
-  ${view.map((p,i)=>`<tr class="${can&&sel.has(p.player_id)?"rsel":""}">${can?`<td><input type="checkbox" data-chg="rsel" data-g="${gid}" data-p="${p.player_id}" ${sel.has(p.player_id)?"checked":""} aria-label="Select ${esc(p.name||"")}"></td>`:""}<td>${i+1}</td><td>${esc(p.name||"")}${cnt[lgKey(p.name)]>1?' <small class="dupetag">repeated</small>':""}</td><td>${p.is_guest?"Yes":"No"}</td><td>${p.marks??"-"}${p.total?` / ${p.total}`:""}</td><td>${esc(p.g_subject||"-")}</td><td>${esc(p.g_study_level||"-")}</td><td>${p.g_year??"-"}</td><td>${esc(p.g_locality||"-")}</td><td>${esc(p.g_gender||"-")}</td><td>${esc(p.g_native||"-")}</td><td>${p.g_consent?"Yes":"No"}</td><td>${p.avg_confidence??"-"}</td><td>${confBand(p.avg_confidence)||"-"}</td></tr>`).join("")||`<tr><td colspan="14" class="muted">${rows.length?"Nobody matches this filter.":"No participants yet."}</td></tr>`}
+  ${view.map((p,i)=>`<tr class="${can&&sel.has(p.player_id)?"rsel":""}">${can?`<td><input type="checkbox" data-chg="rsel" data-g="${gid}" data-p="${p.player_id}" ${sel.has(p.player_id)?"checked":""} aria-label="Select ${esc(p.name||"")}"></td>`:""}<td>${i+1}</td><td>${rsName(gid,p)}${cnt[lgKey(p.name)]>1?' <small class="dupetag">repeated</small>':""}</td><td>${p.is_guest?"Yes":"No"}</td><td>${p.marks??"-"}${p.total?` / ${p.total}`:""}</td><td>${esc(p.g_subject||"-")}</td><td>${esc(p.g_study_level||"-")}</td><td>${p.g_year??"-"}</td><td>${esc(p.g_locality||"-")}</td><td>${esc(p.g_gender||"-")}</td><td>${esc(p.g_native||"-")}</td><td>${p.g_consent?"Yes":"No"}</td><td>${p.avg_confidence??"-"}</td><td>${confBand(p.avg_confidence)||"-"}</td></tr>`).join("")||`<tr><td colspan="14" class="muted">${rows.length?"Nobody matches this filter.":"No participants yet."}</td></tr>`}
   </tbody></table></div></div>`}
 Object.assign(ACT,{
  async libhost(el){const g=await hostLive({p_activity:el.dataset.id,p_seconds:20,p_self_paced:false});LG={id:g.id,host:true};await lgPull();setR({view:"host",id:g.id})},
@@ -1863,7 +1902,7 @@ function syncNow(){
   ss.getSheets()[0].getRange(1,1).setNote('Last synced: '+new Date());
 }
 `;download("google_sheet_sync.gs",code);toast("Script downloaded. Follow the steps on this page.")}});
-function sheetCard(){return `<div class="card stack" style="margin-top:16px"><div class="eyebrow">GOOGLE SHEET</div><h3>Automatic records in Google Sheets</h3><p class="muted">Attendance, test scores with confidence ratings, questionnaires and video-lecture quizzes are copied to a Google Sheet every five minutes, each on its own tab.</p>
+function sheetCard(){return `<div class="card stack" style="margin-top:16px"><div class="eyebrow">GOOGLE SHEET</div><h3>Automatic records in Google Sheets</h3><p class="muted">Attendance, test scores with confidence ratings, questionnaires, video-lecture quizzes and live quizzes are copied to a Google Sheet every five minutes, each on its own tab. Live quizzes get two tabs: <b>Live quiz students</b> (one row per student per quiz) and <b>Live quiz answers</b> (one row per question, with the answer chosen, the correct answer, right / wrong / no answer and confidence).</p>
  <ol class="steps"><li>Press <b>Download sync script</b>. The file already contains your project's private key.</li><li>Sign in to Google as the account that should own the sheet and create a new Google Sheet.</li><li>In the sheet choose <b>Extensions → Apps Script</b>, delete the sample code, paste the whole downloaded file and save.</li><li>Select the function <b>setup</b> and press <b>Run</b>. Approve the permissions once.</li></ol>
  <div class="actions"><button class="primary" data-act="sheetscript">Download sync script</button></div><p class="muted small">The sheet contains students' names and scores. Share it only with people on the research team.</p></div>`}
 

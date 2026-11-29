@@ -61,3 +61,10 @@ Questionnaire statements: one per line; add `| R` for positively worded (reverse
 
 ## v17: the researcher sees every live quiz in Guest Live Quiz data
 Supabase → SQL Editor → paste `database/schema_v17.sql` → Run. Quizzes hosted from another login (supervisor or professor) now show for the researcher too.
+
+## v18: each student's answers, and live quizzes in the Google Sheet
+1. Supabase → SQL Editor → paste `database/schema_v18.sql` → Run. Safe to run again.
+2. What changes:
+   - **Results (My library)** and **Guest Live Quiz data**: tap a student's name to see every question with their answer, the correct answer, right / wrong / no answer and the confidence they chose. Matching questions also show how many pairs were right (for example 3 of 4). Tick **Show only wrong and unanswered questions** to shorten the list.
+   - **Download answers (detailed)** beside Download CSV: one row per student per question.
+   - **Google Sheet sync** gets two new tabs, **Live quiz students** and **Live quiz answers**. A sheet that already syncs picks them up at the next sync (within 5 minutes); nothing to change in Google.

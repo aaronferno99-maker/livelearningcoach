@@ -701,3 +701,23 @@ body.mood-on.m-night header{background:linear-gradient(120deg,rgba(255,255,255,.
 .rs-filter label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--muted);min-width:200px;flex:1 1 200px;max-width:320px}
 .rs-filter select{min-height:40px;padding:6px 10px;font-size:14px}.rs-filter>span{flex:1 1 100%}
 .rs-clear{background:none;border:0;padding:0;min-height:0;color:#5b4fd6;font-weight:700;text-decoration:underline;cursor:pointer}
+/* v18: tap a name in Results to see that student's answers */
+.rs-name{background:none;border:0;padding:0;border-radius:0;color:var(--purple);font-weight:750;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:left}
+.sd-dialog{width:min(1040px,calc(100% - 16px));max-height:90vh;overflow:auto;padding:20px}
+.sd-dialog .x:focus:not(:focus-visible){outline:none}
+.sd-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:14px 0 8px}
+.sd-only{display:flex;flex-direction:row;align-items:center;gap:8px;font-weight:600;margin:6px 0 10px}.sd-only input{width:auto}
+.sd-table{width:100%;border-collapse:collapse;font-size:13px}
+.sd-table th,.sd-table td{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;white-space:normal}
+.sd-table td.sd-q{white-space:nowrap}.sd-ty{display:block;color:var(--muted);font-size:11px}
+.sd-table td.sd-qt{min-width:200px}.sd-table td.sd-res{white-space:nowrap}
+.sd-table tr.ok .sd-res{color:#16816e}
+.sd-table tr.bad{background:#fff3f3}.sd-table tr.bad .sd-res{color:#c0392b}
+.sd-table tr.na{background:#f7f7fa}.sd-table tr.na .sd-res{color:var(--muted)}
+.sd-dialog.only tr.ok{display:none}
+@media(max-width:700px){.sd-stats{grid-template-columns:repeat(2,1fr)}.sd-dialog{padding:14px}
+ .sd-table thead{display:none}.sd-table tr{display:grid;grid-template-columns:1fr auto;gap:4px 10px;padding:10px 8px;border-bottom:1px solid var(--line)}
+ .sd-table td{display:block;border:0;padding:0}.sd-table td.sd-q{grid-column:1}.sd-table td.sd-res{grid-column:2;grid-row:1;text-align:right}
+ .sd-table td.sd-qt,.sd-table td[data-l]{grid-column:1/-1;min-width:0}
+ .sd-table td[data-l]::before{content:attr(data-l) ": ";font-weight:700;color:var(--muted)}
+ .sd-ty{display:inline;margin-left:4px}}
