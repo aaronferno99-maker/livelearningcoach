@@ -211,6 +211,77 @@ create policy tamil_media_write on public.tamil_media for all to authenticated u
 revoke all on public.tamil_media from anon;
 grant select,insert,update,delete on public.tamil_media to authenticated;
 
+-- units and levels (Unit I, K1 to K5 ...) for Tamil material
+alter table public.activities add column if not exists unit text;
+alter table public.activities add column if not exists level text;
+alter table public.tamil_media add column if not exists unit text;
+
+-- ================================================================ 3b. writing tasks (answers the professor reads and comments on)
+create table if not exists public.tamil_tasks(
+  id uuid primary key default gen_random_uuid(),
+  unit text, level text,
+  title text not null, intro text,
+  kind text not null default 'write' check(kind in ('write','checklist')),
+  mode text not null default 'Individual',
+  minutes int,
+  guide jsonb not null default '[]'::jsonb,       -- [{"h":"Instructions","items":["..."]}]
+  questions jsonb not null default '[]'::jsonb,   -- ["prompt for answer box 1", ...] or checklist statements
+  status text not null default 'published' check(status in ('draft','published')),
+  sort int not null default 0,
+  created_by uuid references auth.users(id) on delete set null default auth.uid(),
+  created_at timestamptz default now());
+create table if not exists public.tamil_responses(
+  task_id uuid not null references public.tamil_tasks(id) on delete cascade,
+  student_id uuid not null references auth.users(id) on delete cascade,
+  answers jsonb not null default '[]'::jsonb,
+  status text not null default 'draft' check(status in ('draft','submitted','reviewed')),
+  feedback text, score int check(score is null or score between 0 and 10),
+  submitted_at timestamptz, reviewed_at timestamptz, reviewed_by uuid references auth.users(id) on delete set null,
+  updated_at timestamptz default now(),
+  primary key(task_id,student_id));
+alter table public.tamil_tasks enable row level security;
+alter table public.tamil_responses enable row level security;
+drop policy if exists tamil_tasks_select on public.tamil_tasks;
+drop policy if exists tamil_tasks_write on public.tamil_tasks;
+drop policy if exists tamil_responses_select on public.tamil_responses;
+create policy tamil_tasks_select on public.tamil_tasks for select to authenticated using(public.is_instructor() or (status='published' and public.auth_role()='tamil'));
+create policy tamil_tasks_write on public.tamil_tasks for all to authenticated using(public.is_instructor()) with check(public.is_instructor());
+create policy tamil_responses_select on public.tamil_responses for select to authenticated using(student_id=auth.uid() or public.is_instructor());
+revoke all on public.tamil_tasks,public.tamil_responses from anon;
+grant select,insert,update,delete on public.tamil_tasks to authenticated;
+grant select on public.tamil_responses to authenticated;
+
+-- a student saves a draft or submits (answers can be changed until the professor has reviewed them)
+create or replace function public.tamil_task_save(p_task uuid,p_answers jsonb,p_submit boolean) returns json language plpgsql security definer set search_path=public as $$
+declare me uuid:=auth.uid(); t public.tamil_tasks; r public.tamil_responses;
+begin
+  if public.auth_role()<>'tamil' then raise exception 'This is only for the Tamil students'' portal'; end if;
+  select * into t from public.tamil_tasks where id=p_task and status='published'; if not found then raise exception 'This task is not available'; end if;
+  if jsonb_typeof(p_answers)<>'array' or jsonb_array_length(p_answers)>40 or length(p_answers::text)>60000 then raise exception 'Your answer is too long'; end if;
+  select * into r from public.tamil_responses where task_id=p_task and student_id=me;
+  if found and r.status='reviewed' then raise exception 'Your professor has already reviewed this task'; end if;
+  insert into public.tamil_responses(task_id,student_id,answers,status,submitted_at,updated_at)
+    values(p_task,me,p_answers,case when p_submit then 'submitted' else 'draft' end,case when p_submit then now() end,now())
+  on conflict(task_id,student_id) do update set answers=excluded.answers,updated_at=now(),
+    status=case when p_submit then 'submitted' else tamil_responses.status end,
+    submitted_at=case when p_submit then now() else tamil_responses.submitted_at end
+  returning * into r;
+  if p_submit then perform public.notify(public.ids_of(array['teacher','researcher']),'activity','Tamil task submitted: '||t.title,'Read it under Tamil portal > Writing tasks.',jsonb_build_object('tab','tamil')); end if;
+  return row_to_json(r);
+end $$;
+
+-- the professor or researcher comments on a response
+create or replace function public.tamil_task_review(p_task uuid,p_student uuid,p_feedback text,p_score int) returns void language plpgsql security definer set search_path=public as $$
+declare t public.tamil_tasks;
+begin
+  if not public.is_instructor() then raise exception 'Only professors and the researcher can review'; end if;
+  select * into t from public.tamil_tasks where id=p_task; if not found then raise exception 'Task not found'; end if;
+  update public.tamil_responses set feedback=nullif(trim(p_feedback),''),score=p_score,status='reviewed',reviewed_at=now(),reviewed_by=auth.uid(),updated_at=now()
+    where task_id=p_task and student_id=p_student and status in ('submitted','reviewed');
+  if not found then raise exception 'There is no submitted answer to review'; end if;
+  perform public.notify(array[p_student],'activity','Feedback on: '||t.title,'Your professor has commented on your work.',jsonb_build_object('tab','ttasks'));
+end $$;
+
 -- everything a Tamil student's portal shows, in one call
 create or replace function public.tamil_state() returns json language plpgsql stable security definer set search_path=public as $$
 declare me uuid:=auth.uid();
@@ -220,12 +291,16 @@ begin
   return json_build_object(
     'student',(select row_to_json(t) from public.tamil_students t where t.user_id=me),
     'activities',coalesce((select json_agg(json_build_object('id',a.id,'kind',a.kind,'purpose',a.purpose,'title',a.title,'skill',a.skill,'segment',a.segment,'intro',a.intro,
-        'n',jsonb_array_length(a.questions),
+        'n',jsonb_array_length(a.questions),'unit',a.unit,'level',a.level,
         'attempts',coalesce((select json_agg(json_build_object('id',t.id,'context',t.context,'status',t.status,'attempt_no',t.attempt_no,'score',t.score,'total',t.total,'pct',t.pct,
             'finished_at',t.finished_at) order by t.started_at) from public.activity_attempts t where t.activity_id=a.id and t.student_id=me),'[]'::json),'created_at',a.created_at)
         order by a.sort,a.created_at) from public.activities a where a.status='published' and a.purpose in ('tamil_assessment','tamil_quiz')),'[]'::json),
-    'media',coalesce((select json_agg(json_build_object('id',m.id,'section',m.section,'title',m.title,'intro',m.intro,'url',m.url,'storage_path',m.storage_path,'created_at',m.created_at) order by m.sort,m.created_at)
-        from public.tamil_media m where m.status='published'),'[]'::json));
+    'media',coalesce((select json_agg(json_build_object('id',m.id,'section',m.section,'title',m.title,'intro',m.intro,'url',m.url,'storage_path',m.storage_path,'created_at',m.created_at,'unit',m.unit) order by m.sort,m.created_at)
+        from public.tamil_media m where m.status='published'),'[]'::json),
+    'tasks',coalesce((select json_agg(json_build_object('id',k.id,'unit',k.unit,'level',k.level,'title',k.title,'intro',k.intro,'kind',k.kind,'mode',k.mode,'minutes',k.minutes,
+        'guide',k.guide,'questions',k.questions,'created_at',k.created_at,
+        'response',(select row_to_json(x) from (select r.answers,r.status,r.feedback,r.score,r.submitted_at,r.reviewed_at,r.updated_at from public.tamil_responses r where r.task_id=k.id and r.student_id=me) x))
+        order by k.sort,k.created_at) from public.tamil_tasks k where k.status='published'),'[]'::json));
 end $$;
 
 -- the researcher removes a Tamil student's account (and everything saved for it)
@@ -276,7 +351,7 @@ end $$;
 
 -- ================================================================ permissions
 do $$ declare f text; begin
-  foreach f in array array['tamil_state()','tamil_remove(uuid)','live_set_auto(uuid,boolean)','start_activity(uuid,text,int)','answer_question(uuid,int,jsonb)','finish_activity(uuid,jsonb)'] loop
+  foreach f in array array['tamil_state()','tamil_task_save(uuid,jsonb,boolean)','tamil_task_review(uuid,uuid,text,int)','tamil_remove(uuid)','live_set_auto(uuid,boolean)','start_activity(uuid,text,int)','answer_question(uuid,int,jsonb)','finish_activity(uuid,jsonb)'] loop
     execute format('revoke all on function public.%s from public,anon',f);
     execute format('grant execute on function public.%s to authenticated',f);
   end loop;

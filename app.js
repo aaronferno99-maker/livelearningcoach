@@ -2499,7 +2499,7 @@ Object.assign(FORM,{
 /* ---------- researcher and professors: Tamil portal ---------- */
 async function tmRoster(){const [ps,ts]=await Promise.all([ok(db.from("profiles").select("id,full_name,email,created_at").eq("role","tamil")),ok(db.from("tamil_students").select("*"))]);
  const T={};ts.forEach(t=>T[t.user_id]=t);return ps.map(p=>({...p,t:T[p.id]||{}})).sort((a,b)=>lgKey(a.t.roll_no||a.full_name).localeCompare(lgKey(b.t.roll_no||b.full_name),undefined,{numeric:true}))}
-async function tmActs(){const acts=await ok(db.from("activities").select("id,title,purpose,kind,status,questions,created_at,sort").in("purpose",["tamil_assessment","tamil_quiz"]).order("sort").order("created_at"));
+async function tmActs(){const acts=await ok(db.from("activities").select("id,title,purpose,kind,status,questions,created_at,sort,unit,level").in("purpose",["tamil_assessment","tamil_quiz"]).order("sort").order("created_at"));
  const ids=acts.map(a=>a.id);const atts=ids.length?await fetchAll("activity_attempts","student_id,activity_id,attempt_no,score,total,pct,status,finished_at",q=>q.in("activity_id",ids).eq("status","done")):[];return {acts,atts}}
 const tmYr=y=>y?["","I","II","III","IV","V"][y]||y:"";
 async function tamilAdmin(){
@@ -2519,7 +2519,7 @@ async function tmStudents(){
  ${st.length?`<div class="tm-scroll"><table><thead><tr><th>S.No</th><th>Name</th><th>Roll no</th><th>Department</th><th>Year</th><th>Email</th><th>Registered</th><th>Done</th><th>Average</th>${can?"<th></th>":""}</tr></thead><tbody>${rows.map(x=>`<tr><td>${x.i+1}</td><td>${esc(x.s.full_name)}</td><td>${esc(x.s.t.roll_no||"")}</td><td>${esc(x.s.t.department||"")}</td><td>${tmYr(x.s.t.year)}</td><td>${esc(x.s.email||"")}</td><td>${fmtDT(x.s.created_at)}</td><td>${x.done}</td><td>${x.avg==null?"-":Math.round(x.avg)+"%"}</td>${can?`<td><button type="button" class="linklike" data-act="tmrm" data-id="${x.s.id}" data-n="${esc(x.s.full_name||"")}">Remove</button></td>`:""}</tr>`).join("")}</tbody></table></div>`:'<div class="empty">No Tamil students have registered yet.</div>'}</div>`}
 async function tmMediaAdmin(){
  const list=await ok(db.from("tamil_media").select("*").order("section").order("sort").order("created_at"));
- const form=`<form data-form="tmedia" class="card stack"><h3>Add a flipbook or a video</h3><div class="form-grid"><label>Type<select name="section"><option value="flipbook">Flipbook</option><option value="video">Video</option></select></label><label>Title<input name="title" required maxlength="120"></label><label>Order in the list<input name="sort" type="number" value="0"></label></div>
+ const form=`<form data-form="tmedia" class="card stack"><h3>Add a flipbook or a video</h3><div class="form-grid"><label>Type<select name="section"><option value="flipbook">Flipbook</option><option value="video">Video</option></select></label><label>Title<input name="title" required maxlength="120"></label><label>Order in the list<input name="sort" type="number" value="0"></label><label>Unit (optional)<input name="unit" placeholder="e.g. Unit I: Professional Communication"></label></div>
  <label>Short description (optional)<input name="intro" maxlength="200"></label>
  <label>Link<input name="url" type="url" placeholder="YouTube, Google Drive, a PDF link, or a FlipHTML5 / Heyzine / Canva link"></label>
  <label>Or upload a file: PDF for a flipbook, MP4 for a video (up to 50 MB)<input name="file" type="file" accept="application/pdf,.pdf,video/mp4,video/webm"></label>
@@ -2556,7 +2556,7 @@ Object.assign(FORM,{
  async tmedia(f,d){const file=d.get("file"),url=String(d.get("url")||"").trim(),has=file&&file.size;let storage_path=null;
   if(!has&&!url)return toast("Paste a link or choose a file.");if(!has&&!/^https:\/\//i.test(url))return toast("The link must start with https://");
   if(has){if(file.size>50*1048576)return toast("File is larger than 50 MB.");storage_path=`${user.id}/tamil_${Date.now()}_${file.name.replace(/[^\w.-]/g,"_")}`;const u=await db.storage.from("materials").upload(storage_path,file);if(u.error)return toast(u.error.message)}
-  const r=await db.from("tamil_media").insert({section:d.get("section"),title:String(d.get("title")).trim(),intro:String(d.get("intro")||"").trim()||null,url:has?null:url,storage_path,sort:+d.get("sort")||0,status:"published"});
+  const r=await db.from("tamil_media").insert({section:d.get("section"),title:String(d.get("title")).trim(),intro:String(d.get("intro")||"").trim()||null,url:has?null:url,storage_path,sort:+d.get("sort")||0,status:"published",unit:String(d.get("unit")||"").trim()||null});
   if(r.error){if(storage_path)await db.storage.from("materials").remove([storage_path]);return toast(v19msg(r.error))}
   toast("Added. Tamil students can see it now.");render()}});
 
@@ -2754,6 +2754,205 @@ async function tamilFlip3(){const r=R();if(r.view==="book"){const st=await tmLoa
 async function tamilVideo3(){const r=R();if(r.view==="watch"){const st=await tmLoad(),m=st.media.find(x=>x.id===r.id);return m?tmDetail(m,st):'<div class="card">This video is no longer available.</div>'}return tmResults2(["video"],"Videos")}
 Object.assign(TAB,{tall:tmWrap(()=>tmResults2(["flipbook","video","assessment","quiz"],"All material")),tflip:tmWrap(tamilFlip3),tvideo:tmWrap(tamilVideo3),
  tassess:tmWrap(()=>R().view==="run"?RUN.page():tmResults2(["assessment"],"Assessments")),tquiz:tmWrap(()=>R().view==="run"?RUN.page():tmResults2(["quiz"],"Quizzes"))});
+
+/* ---------- v19d: units, Bloom's levels (K1 to K5) and writing tasks ---------- */
+TI.pencil='<path d="M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>';
+TI.layers='<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>';
+TI.flag='<path d="M5 21V4h11l-2 4 2 4H5"/>';
+TT.task=["Task","pencil","ttasks","c6"];
+if(!TMNAV.some(x=>x[0]==="tunits")){TMNAV.splice(2,0,["tunits","Units","layers"]);TMNAV.splice(TMNAV.findIndex(x=>x[0]==="tquiz")+1,0,["ttasks","Tasks","pencil"])}
+TABS.tamil=TMNAV.map(x=>[x[0],x[1]]);
+const LEVELS=[["Read","Read the text","Start here: the model text, with words and expressions to learn.","book"],
+ ["Vocabulary","Vocabulary","Learn and use professional words and expressions.","doc"],
+ ["K1","K1 Remembering","Recall facts from the text.","quiz"],["K2","K2 Understanding","Explain the ideas in your own words.","quiz"],
+ ["K3","K3 Applying","Use what you learnt to write workplace documents.","pencil"],["K4","K4 Analysing","Look closely at how texts and ideas are built.","pencil"],
+ ["K5","K5 Evaluating","Judge, justify and suggest improvements.","pencil"],["Unit test","Unit test","One attempt. See how much you remember.","check"],
+ ["Practical","Practical activities","Workplace practice, alone, in pairs and in groups.","flag"],["Reflection","Reflection","Look back on what you can do now.","user"]];
+const LV=Object.fromEntries(LEVELS.map(l=>[l[0],l]));
+const tmLevelOf=i=>i.level||((i.type==="flipbook"||i.type==="video")?"Read":null);
+function tmTaskState(k){const r=k.response;return !r?"new":r.status}
+function tmItems(st){
+ const M=(st.media||[]).map(m=>({id:m.id,type:m.section==="video"?"video":"flipbook",title:m.title,intro:m.intro,skill:null,created_at:m.created_at,url:m.url,unit:m.unit||null}));
+ const A=(st.activities||[]).map(a=>({id:a.id,type:a.purpose==="tamil_assessment"?"assessment":"quiz",title:a.title,intro:a.intro,skill:a.skill,created_at:a.created_at,n:a.n,a,unit:a.unit||null,level:a.level||null}));
+ const K=(st.tasks||[]).map(k=>({id:k.id,type:"task",title:k.title,intro:k.intro,skill:"Writing",created_at:k.created_at,n:(k.questions||[]).length,k,unit:k.unit||null,level:k.level||null}));
+ return [...M,...A,...K]}
+const tmDoneItem=i=>i.a?tmDone(i.a).length>0:i.k?["submitted","reviewed"].includes(tmTaskState(i.k)):false;
+function tmCard(it,me){
+ const [lab,ic,tab,c]=TT[it.type],y=it.type==="video"&&it.url?ytId(it.url):null;
+ const cover=y?`<img src="https://i.ytimg.com/vi/${y}/mqdefault.jpg" alt="" loading="lazy">`:`<span class="tmx-cover ${c}">${ti(ic,30)}<b>${esc(it.title)}</b></span>`;
+ let status="",tag="button",attrs=`type="button" data-id="${it.id}" data-t="${tab}"`;
+ if(it.a){const d=tmDone(it.a),open=(it.a.attempts||[]).some(t=>t.status==="open");
+  if(it.type==="assessment"&&d.length){const l=d.slice(-1)[0];status=`<span class="tmx-done">Completed · ${l.score}/${l.total}</span>`;tag="div";attrs=`aria-label="${esc(it.title)}: completed"`}
+  else{status=open?`<span class="tmx-open">In progress</span>`:d.length?`<span class="tmx-done">Best ${Math.round(tmBest(it.a))}%</span>`:it.type==="assessment"?`<span class="tmx-open">To do</span>`:"";attrs+=` data-act="tstart2"`}}
+ else if(it.k){const s=tmTaskState(it.k),r=it.k.response;
+  status=s==="reviewed"?`<span class="tmx-done">Reviewed${r.score!=null?` · ${r.score}/10`:""}</span>`:s==="submitted"?`<span class="tmx-done">Submitted</span>`:s==="draft"?`<span class="tmx-open">Draft saved</span>`:"";
+  attrs+=` data-act="topen2" data-v="task"`}
+ else attrs+=` data-act="topen2" data-v="${it.type==="video"?"watch":"book"}"`;
+ const lv=it.level&&LV[it.level]?`<span>${esc(LV[it.level][1])}</span>`:it.skill?`<span>Skill: ${esc(it.skill)}</span>`:"";
+ const extra=it.k?`<span>${it.k.kind==="checklist"?`${it.n} statements`:`${it.n} answer${it.n===1?"":"s"}`}${it.k.minutes?` · ${it.k.minutes} min`:""}</span>`:it.a?`<span>${it.n} question${it.n===1?"":"s"}</span>`:it.intro?`<span>${esc(it.intro)}</span>`:"";
+ return `<${tag} ${attrs} class="tmx-card"><span class="tmx-thumb">${cover}</span><span class="tmx-body"><span class="tmx-tag">${ti(ic,15)}${lab}</span><b class="tmx-title">${esc(it.title)}</b></span><span class="tmx-meta">${it.unit?`<span>${esc(it.unit.split(":")[0])}</span>`:`<span>Department: ${esc(me.department||"B.A. Tamil")}</span>`}<span>Medium: English</span>${lv}${extra}${status}</span></${tag}>`}
+const tmUnits=items=>{const m=new Map();items.forEach(i=>{if(i.unit){if(!m.has(i.unit))m.set(i.unit,[]);m.get(i.unit).push(i)}});return [...m.entries()]};
+async function tamilHome2(){
+ const st=await tmLoad(),me=st.student||{},items=tmItems(st),A=st.activities;
+ const cnt=k=>items.filter(i=>i.type===k).length;
+ const pend=A.filter(a=>a.purpose==="tamil_assessment"&&!tmDone(a).length).length,sv=lgSaved();
+ const fb=items.filter(i=>i.k&&tmTaskState(i.k)==="reviewed"&&i.k.response.reviewed_at&&Date.now()-new Date(i.k.response.reviewed_at)<14*864e5).length;
+ const chip=(k,l,ic,c,n)=>`<button type="button" class="tmx-chip ${c}" data-act="tgo" data-k="${k}"><i>${ti(ic,26)}</i><span>${l}</span>${n!=null?`<em>${n}</em>`:""}</button>`;
+ const skills=[...new Set(items.map(i=>i.skill).filter(Boolean))],units=tmUnits(items);
+ const recent=[...items].sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))).slice(0,6);
+ return `${sv?`<div class="card lg-resume"><div><div class="eyebrow">YOUR QUIZ IS STILL ON</div><h3>${esc(sv.title||"Live quiz")}</h3></div><button type="button" class="primary big-btn" data-act="lgresume">Resume quiz →</button></div>`:""}
+ <section class="tmx-hello"><div><h2>Hi ${esc(profile?.full_name||"there")}</h2><p class="tmx-pref">Your details ${ti("info",14)}</p><p class="tmx-det"><span>Roll no: <b>${esc(me.roll_no||"-")}</b></span><span>Department: <b>${esc(me.department||"-")}</b></span><span>Year: <b>${me.year?tmYr(me.year):"-"}</b></span></p></div><button type="button" class="tmx-pill" data-act="tgo" data-k="profile">My profile</button></section>
+ ${pend?`<p class="tmx-note">${ti("check",18)} You have <b>${pend}</b> assessment${pend>1?"s":""} still to do.</p>`:""}
+ ${fb?`<p class="tmx-note">${ti("pencil",18)} Your professor has commented on <b>${fb}</b> task${fb>1?"s":""}. <button type="button" class="linklike" data-act="tgo" data-k="ttasks">See feedback</button></p>`:""}
+ ${tmSearch("","all")}
+ ${units.length?`<section class="tmx-sec"><div class="tmx-h"><h3>Browse by unit</h3><button type="button" class="tmx-more" data-act="tgo" data-k="tunits">View all</button></div><div class="tmu-row">${units.map(([u,L])=>tmUnitCard(u,L)).join("")}</div></section>`:""}
+ <section class="tmx-sec"><div class="tmx-h"><h3>Browse by type</h3><button type="button" class="tmx-more" data-act="tgo" data-k="tall">View all</button></div>
+  <div class="tmx-chips">${chip("tflip","Flipbooks","book","c1",cnt("flipbook"))}${chip("tvideo","Videos","video","c2",cnt("video"))}${chip("tassess","Assessments","check","c3",cnt("assessment"))}${chip("tquiz","Quizzes","quiz","c4",cnt("quiz"))}${chip("ttasks","Writing tasks","pencil","c6",cnt("task"))}${chip("tlive","Live quiz","live","c5",null)}</div></section>
+ ${skills.length?`<section class="tmx-sec"><div class="tmx-h"><h3>Browse by skill</h3></div><div class="tmx-chips">${skills.map((s,i)=>`<button type="button" class="tmx-chip ${["c5","c3","c6","c1","c2","c4"][i%6]}" data-act="tskill" data-v="${esc(s)}"><i>${ti("doc",26)}</i><span>${esc(s)}</span></button>`).join("")}</div></section>`:""}
+ <section class="tmx-sec"><div class="tmx-h"><h3>${ti("book",22)} Recently added <span class="tmx-count">${items.length}</span></h3><button type="button" class="tmx-more" data-act="tgo" data-k="tall">View all</button></div>
+  <div class="tmx-cards">${recent.map(i=>tmCard(i,me)).join("")||'<div class="empty">Nothing added yet. Your professor will add flipbooks, videos and quizzes here.</div>'}</div></section>`}
+function tmUnitCard(u,L){const doable=L.filter(i=>i.a||i.k),done=doable.filter(tmDoneItem).length,pct=doable.length?Math.round(done/doable.length*100):0;const [no,...rest]=u.split(":");
+ return `<button type="button" class="tmu-card" data-act="tunit" data-v="${esc(u)}"><span class="tmu-no">${esc(no.trim())}</span><b>${esc((rest.join(":")||u).trim())}</b><span class="tmu-meta">${L.length} items · ${done} of ${doable.length} done</span><span class="tmu-bar" aria-label="${pct}% done"><i style="width:${pct}%"></i></span></button>`}
+async function tamilUnits(){
+ const r=R(),st=await tmLoad(),me=st.student||{},items=tmItems(st),units=tmUnits(items);
+ if(r.view==="unit"){const L=items.filter(i=>i.unit===r.id);if(!L.length)return '<div class="card">This unit is not available.</div>';
+  const doable=L.filter(i=>i.a||i.k),done=doable.filter(tmDoneItem).length,pct=doable.length?Math.round(done/doable.length*100):0;
+  const lvls=LEVELS.filter(l=>L.some(i=>tmLevelOf(i)===l[0])),other=L.filter(i=>!LV[tmLevelOf(i)]);
+  const sec=(key,title,desc,ic,list)=>{const d=list.filter(tmDoneItem).length,n=list.filter(i=>i.a||i.k).length;
+   return `<section class="tmu-sec" id="lv-${esc(key).replace(/\s+/g,"-")}"><div class="tmu-sh"><span class="tmu-lv">${ti(ic,20)}</span><div><h3>${esc(title)}</h3><p>${esc(desc)}</p></div>${n?`<span class="tmx-count">${d}/${n} done</span>`:""}</div><div class="tmx-cards">${list.map(i=>tmCard(i,me)).join("")}</div></section>`};
+  return `<button type="button" class="tmd-back" data-act="tgo" data-k="tunits">${ti("left",16)} All units</button>
+   <div class="tmd-band"><span class="tmd-logo">${ti("layers",26)}</span><div><h1>${esc(r.id)}</h1><p>${esc(me.department||"B.A. Tamil")}<i>•</i>English<i>•</i>${L.length} items</p></div><div class="tmu-prog"><b>${pct}%</b><span>${done} of ${doable.length} done</span></div></div>
+   <div class="tmu-steps" role="navigation" aria-label="Levels">${lvls.map(l=>`<button type="button" data-act="tjump" data-v="lv-${l[0].replace(/\s+/g,"-")}">${esc(l[0])}</button>`).join("")}</div>
+   ${lvls.map(l=>sec(l[0],l[1],l[2],l[3],L.filter(i=>tmLevelOf(i)===l[0]))).join("")}${other.length?sec("More","More","Other material in this unit.","doc",other):""}`}
+ return `<div class="tmx-top"><h2>Units</h2><p>Each unit has a text to read, vocabulary, exercises from K1 to K5, practical activities and a reflection.</p></div>
+  <section class="tmx-sec"><div class="tmu-row">${units.map(([u,L])=>tmUnitCard(u,L)).join("")||'<div class="empty">No units yet.</div>'}</div></section>`}
+
+/* ---- results: unit filter, tasks grouped by level ---- */
+async function tmResults2(types,label){
+ const r=R(),st=await tmLoad(),me=st.student||{},all=tmItems(st);let items=all.filter(i=>types.includes(i.type));
+ const multi=types.length>1,f=multi&&r.t&&r.t!=="all"?r.t:null,sk=r.skill||null,stt=r.st||null,un=r.unit||null,q=(r.q||"").trim().toLowerCase();
+ if(f)items=items.filter(i=>i.type===f);if(sk)items=items.filter(i=>i.skill===sk);if(un)items=items.filter(i=>i.unit===un);
+ if(q)items=items.filter(i=>`${i.title} ${i.intro||""} ${i.skill||""} ${i.unit||""}`.toLowerCase().includes(q));
+ if(stt)items=items.filter(i=>{if(!i.a&&!i.k)return stt==="new";return stt==="done"?tmDoneItem(i):!tmDoneItem(i)});
+ const pool=all.filter(i=>types.includes(i.type)),skills=[...new Set(pool.map(i=>i.skill).filter(Boolean))],units=[...new Set(pool.map(i=>i.unit).filter(Boolean))];
+ const opt=(v,l,cur)=>`<option value="${esc(v)}" ${String(cur||"")===v?"selected":""}>${esc(l)}</option>`;
+ const side=`<aside class="tmr-side ${r.fo?"open":""}" id="tmSide"><div class="tmr-side-h"><span class="tmr-fic">${ti("filter",22)}</span><button type="button" class="tmr-reset" data-act="treset">Reset ${ti("reset",14)}</button></div>
+  <p class="tmr-hint">Filters matching your profile details</p>
+  ${multi?`<label>Type<select data-chg="tsel" data-f="t">${opt("","All types",f)}${Object.entries(TT).map(([k,v])=>opt(k,tmPl(v[0]),f)).join("")}</select></label>`:""}
+  ${units.length?`<label>Unit<select data-chg="tsel" data-f="unit">${opt("","All units",un)}${units.map(u=>opt(u,u,un)).join("")}</select></label>`:""}
+  <label>Department<select disabled>${opt("x",me.department||"B.A. Tamil","x")}</select></label>
+  <label>Medium<select disabled>${opt("x","English","x")}</select></label>
+  <label>Skill<select data-chg="tsel" data-f="skill" ${skills.length?"":"disabled"}>${opt("","Any skill",sk)}${skills.map(s=>opt(s,s,sk)).join("")}</select></label>
+  <label>Progress<select data-chg="tsel" data-f="st">${opt("","Any",stt)}${opt("new","Not done yet",stt)}${opt("done","Done",stt)}</select></label></aside>`;
+ const byLevel=types.length===1&&types[0]==="task";
+ const groups=byLevel?[...LEVELS.map(l=>[l[1],items.filter(i=>i.level===l[0])]),["More",items.filter(i=>!LV[i.level])]].filter(g=>g[1].length)
+  :Object.keys(TT).filter(k=>items.some(i=>i.type===k)).map(k=>[tmPl(TT[k][0]),items.filter(i=>i.type===k)]);
+ const what=q?`“${esc(r.q)}”`:f?tmPl(TT[f][0]).toLowerCase():label.toLowerCase();
+ return `${multi?tmSearch(r.q,f==="video"?"video":"all"):""}<div class="tmr"><button type="button" class="tmr-ftoggle" data-act="tfo">${ti("filter",18)} Filters</button>${side}
+  <section class="tmr-main"><h2 class="tmr-title">Showing results for ${what} <span class="tmx-count">${items.length}</span></h2>
+  ${groups.map(([g,L])=>`<div class="tmr-group"><h3>${ti(byLevel?"pencil":"book",20)} ${esc(g)} <span class="tmx-count">${L.length}</span></h3><div class="tmx-cards">${L.map(i=>tmCard(i,me)).join("")}</div></div>`).join("")||`<div class="empty">${q||f||sk||stt||un?"Nothing matches these filters. Try Reset.":"Nothing here yet. Your professor will add it."}</div>`}</section></div>`}
+
+/* ---- writing task page ---- */
+const TK={timer:null,dirty:false};
+async function tamilTasks(){
+ const r=R();if(r.view!=="task")return tmResults2(["task"],"Writing tasks");
+ const st=await tmLoad(),me=st.student||{},k=(st.tasks||[]).find(x=>x.id===r.id);if(!k)return '<div class="card">This task is no longer available.</div>';
+ const resp=k.response||{},s=tmTaskState(k),ans=Array.isArray(resp.answers)?resp.answers:[],locked=s==="reviewed",chk=k.kind==="checklist";
+ const lv=k.level&&LV[k.level]?LV[k.level][1]:k.level||"Task";
+ const band=`<div class="tmd-band"><span class="tmd-logo">${ti(chk?"check":"pencil",26)}</span><div><h1>${esc(k.title)}</h1><p>${k.unit?`${esc(k.unit.split(":")[0])}<i>•</i>`:""}${esc(lv)}<i>•</i>${esc(k.mode||"Individual")}${k.minutes?`<i>•</i>${k.minutes} minutes`:""}</p></div></div>`;
+ const fb=locked?`<div class="tmk-fb"><div class="tmk-fbh">${ti("pencil",18)} Feedback from your professor${resp.score!=null?`<span class="tmk-score">${resp.score}/10</span>`:""}</div><p>${esc(resp.feedback||"Reviewed.")}</p><small>${tmDate(resp.reviewed_at)}</small></div>`:"";
+ const guide=(k.guide||[]).map(g=>`<div class="tmk-guide"><h3>${esc(g.h||"")}</h3><ul>${(g.items||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`).join("");
+ const CH=["Yes","To some extent","Not yet"];
+ const boxes=chk?`<div class="tmk-chk">${(k.questions||[]).map((q,i)=>`<fieldset class="tmk-ci"><legend><span class="tmk-n">${i+1}</span>${esc(q)}</legend><div class="tmk-pills">${CH.map(c=>`<label><input type="radio" name="c${i}" value="${c}" ${ans[i]===c?"checked":""} ${locked?"disabled":""}><span>${c}</span></label>`).join("")}</div></fieldset>`).join("")}</div>`
+  :(k.questions||[]).map((q,i)=>`<div class="tmk-q"><label for="tk${i}"><span class="tmk-n">${i+1}</span>${esc(q)}</label><textarea id="tk${i}" data-tk="${i}" rows="${/resume|report|letter|email|notice|memo|document/i.test(q)?8:4}" ${locked?"readonly":""} placeholder="Type your answer here">${esc(ans[i]||"")}</textarea></div>`).join("");
+ const statusLine=s==="reviewed"?"Reviewed by your professor.":s==="submitted"?`Submitted on ${tmDate(resp.submitted_at)}. You can still change it and submit again until your professor reviews it.`:s==="draft"?"Draft saved. Your professor sees it only after you submit.":"Your answers are saved as a draft while you type.";
+ TK.dirty=false;
+ return `<button type="button" class="tmd-back" data-act="tgo" data-k="ttasks">${ti("left",16)} All tasks</button>${band}
+  <div class="tmd-grid tmk"><div class="tmd-main">${fb}${k.intro?`<div class="tmd-card"><h3>Task</h3><p>${esc(k.intro)}</p></div>`:""}
+  <form id="taskForm" class="tmd-card tmk-form" data-id="${k.id}">${boxes}
+   ${locked?"":`<div class="tmk-actions"><span id="tkSaved" class="muted small" role="status">${statusLine}</span><button type="button" class="outline" data-act="tksave">Save draft</button><button type="button" class="primary" data-act="tksubmit">${s==="submitted"?"Submit again":"Submit to professor"}</button></div>`}</form></div>
+  <aside class="tmd-side">${guide||'<div class="tmk-guide"><h3>Tip</h3><ul><li>Write in full sentences. Check grammar, spelling and names before you submit.</li></ul></div>'}</aside></div>`}
+function tkCollect(){const f=$("taskForm");if(!f)return null;const id=f.dataset.id;
+ const radios=f.querySelectorAll("fieldset.tmk-ci");
+ if(radios.length)return {id,answers:[...radios].map((tr,i)=>f.querySelector(`input[name="c${i}"]:checked`)?.value||"")};
+ return {id,answers:[...f.querySelectorAll("textarea[data-tk]")].map(t=>t.value)}}
+async function tkSave(submit){const c=tkCollect();if(!c)return;clearTimeout(TK.timer);
+ if(submit&&!c.answers.some(a=>String(a).trim()))return toast("Write at least one answer before you submit.");
+ const out=$("tkSaved");if(out)out.textContent="Saving…";
+ const r=await db.rpc("tamil_task_save",{p_task:c.id,p_answers:c.answers,p_submit:!!submit});
+ if(r.error){if(out)out.textContent="Not saved. Check your connection.";return toast(v19msg(r.error))}
+ TK.dirty=false;const k=(TM.st?.tasks||[]).find(x=>x.id===c.id);if(k)k.response={...(k.response||{}),...r.data};
+ if(submit){toast("Submitted. Your professor will read it.");render()}else if(out)out.textContent=`Draft saved at ${new Date().toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})}.`}
+document.addEventListener("input",e=>{if(!e.target.closest?.("#taskForm"))return;TK.dirty=true;const o=$("tkSaved");if(o)o.textContent="Typing…";clearTimeout(TK.timer);TK.timer=setTimeout(()=>{if(TK.dirty&&$("taskForm"))tkSave(false)},2500)});
+document.addEventListener("change",e=>{if(e.target.closest?.("#taskForm")&&e.target.type==="radio"){clearTimeout(TK.timer);TK.timer=setTimeout(()=>tkSave(false),600)}});
+Object.assign(ACT,{
+ tksave(){tkSave(false)},
+ async tksubmit(){if(!confirm("Submit this to your professor?"))return;await tkSave(true)},
+ tunit(el){RUN.st=null;S.tab="tunits";S.r={view:"unit",id:el.dataset.v};buildNav();render();window.scrollTo(0,0)},
+ tjump(el){const t=$(el.dataset.v);if(t)t.scrollIntoView({behavior:"smooth",block:"start"})}});
+Object.assign(TAB,{tunits:tmWrap(tamilUnits),ttasks:tmWrap(tamilTasks)});
+
+/* ---- researcher and professors: writing tasks ---- */
+async function tamilAdmin(){
+ const r=R(),sec=r.ts||"students";
+ if(r.view==="mview"){const m=await ok(db.from("tamil_media").select("*").eq("id",r.id).maybeSingle());if(!m)return '<div class="card">Not found.</div>';
+  const body=m.section==="video"?tmHead("PREVIEW · VIDEO",esc(m.title),m.intro?esc(m.intro):"")+`<div class="card">${await tmPlayer(m)}</div>`:await flipPage(m);return `<div class="notice">Preview: this is what Tamil students see.</div>`+body}
+ if(r.view==="treview")return tmReview(r.id);
+ const seg=`<div class="seg" style="margin-bottom:16px">${[["students","Students"],["media","Flipbooks & videos"],["tests","Assessments & quizzes"],["tasks","Writing tasks"],["results","Results"]].map(x=>`<button type="button" data-act="tsec" data-v="${x[0]}" class="${sec===x[0]?"on":""}">${x[1]}</button>`).join("")}</div>`;
+ let body;try{body=sec==="media"?await tmMediaAdmin():sec==="tests"?await tmTestsAdmin():sec==="tasks"?await tmTasksAdmin():sec==="results"?await tmResults():await tmStudents()}catch(e){body=`<div class="notice">${esc(v19msg(e))}</div>`}
+ return tmHead("TAMIL STUDENTS' PORTAL","Tamil portal","General English for Tamil students: their own login, units, flipbooks, videos, assessments, quizzes and writing tasks. Nothing here is part of the research.")+seg+body}
+async function tmTasksAdmin(){
+ const [tasks,resp]=await Promise.all([ok(db.from("tamil_tasks").select("*").order("unit").order("sort").order("created_at")),ok(db.from("tamil_responses").select("task_id,status"))]);
+ const c=(id,s)=>resp.filter(x=>x.task_id===id&&(!s||x.status===s)).length,waiting=resp.filter(x=>x.status==="submitted").length;
+ const lvOpts=LEVELS.filter(l=>l[0]!=="Read").map(l=>`<option value="${l[0]}">${l[1]}</option>`).join("");
+ const form=`<details class="card"><summary><b>Add a writing task</b></summary><form data-form="tmtask" class="stack" style="margin-top:12px"><div class="form-grid"><label>Title<input name="title" required maxlength="140"></label><label>Unit<input name="unit" list="tmUnitList" placeholder="e.g. Unit II: Creative Writing"></label><label>Level<select name="level">${lvOpts}</select></label>
+  <label>Who<select name="mode"><option>Individual</option><option>Pair</option><option>Group</option></select></label><label>Minutes<input name="minutes" type="number" min="1" max="240"></label><label>Kind<select name="kind"><option value="write">Written answers</option><option value="checklist">Self-assessment checklist</option></select></label></div>
+  <label>The task (what students must do)<textarea name="intro" rows="2"></textarea></label>
+  <label>Instructions, one per line (optional)<textarea name="guide" rows="4"></textarea></label>
+  <label>Answer boxes: one question per line (for a checklist, one statement per line)<textarea name="questions" rows="5" required></textarea></label>
+  <button class="primary">Add and publish</button></form><datalist id="tmUnitList">${[...new Set(tasks.map(t=>t.unit).filter(Boolean))].map(u=>`<option value="${esc(u)}">`).join("")}</datalist></details>`;
+ const row=t=>`<div class="card activity tm-row"><div class="badge">${esc(t.level||"Task")}</div><div class="info"><b>${esc(t.title)}</b><div class="muted small">${esc(t.unit||"No unit")} · ${(t.questions||[]).length} ${t.kind==="checklist"?"statements":"answers"} · ${c(t.id,"submitted")} waiting · ${c(t.id,"reviewed")} reviewed · ${c(t.id,"draft")} drafts</div></div><span class="chip ${t.status==="published"?"c-Completed":""}">${t.status==="published"?"Published":"Hidden"}</span><button type="button" class="${c(t.id,"submitted")?"primary":"soft"}" data-act="tkopen" data-id="${t.id}">Read answers</button><button type="button" class="outline" data-act="tktoggle" data-id="${t.id}" data-s="${t.status==="published"?"draft":"published"}">${t.status==="published"?"Hide":"Publish"}</button><button type="button" class="outline danger" data-act="tkdel" data-id="${t.id}">Remove</button></div>`;
+ return `<div class="notice">${waiting?`<b>${waiting}</b> answer${waiting>1?"s are":" is"} waiting for your feedback.`:"No answers waiting for feedback."} Students see your comment and score (out of 10) on their task page.</div>${form}
+  <div class="stack" style="margin-top:14px">${tasks.map(row).join("")||'<div class="empty">No writing tasks yet. Run database/content_unit1.sql to add Unit I, or add one above.</div>'}</div>`}
+async function tmReview(id){
+ const [t,resp,roster]=await Promise.all([ok(db.from("tamil_tasks").select("*").eq("id",id).maybeSingle()),ok(db.from("tamil_responses").select("*").eq("task_id",id)),tmRoster()]);
+ if(!t)return '<div class="card">Task not found.</div>';const P={};roster.forEach(s=>P[s.id]=s);
+ const f=R().rf||"submitted",list=resp.filter(x=>f==="all"||x.status===f).sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at)));
+ const card=x=>{const s=P[x.student_id]||{full_name:"(removed)",t:{}};const a=Array.isArray(x.answers)?x.answers:[];
+  return `<div class="card stack tmk-rev"><div class="row"><b>${esc(s.full_name||"")} <span class="muted">${esc(s.t.roll_no||"")}</span></b><span class="chip ${x.status==="reviewed"?"c-Completed":""}">${x.status==="reviewed"?"Reviewed":x.status==="submitted"?"Waiting":"Draft"}</span></div>
+   ${(t.questions||[]).map((q,i)=>`<div class="tmk-ans"><div class="muted small">${i+1}. ${esc(q)}</div><div>${a[i]?esc(a[i]).replace(/\n/g,"<br>"):'<span class="muted">No answer</span>'}</div></div>`).join("")}
+   ${x.status==="draft"?'<p class="muted small">Not submitted yet.</p>':`<form data-form="tkreview" class="stack" data-task="${t.id}" data-student="${x.student_id}"><label>Feedback for the student<textarea name="feedback" rows="3">${esc(x.feedback||"")}</textarea></label><div class="row"><label>Score out of 10 (optional)<select name="score"><option value="">No score</option>${Array.from({length:11},(_,n)=>`<option ${x.score===n?"selected":""}>${n}</option>`).join("")}</select></label><button class="primary">${x.status==="reviewed"?"Update feedback":"Send feedback"}</button></div></form>`}</div>`};
+ return `<button type="button" class="tmd-back" data-act="tsec" data-v="tasks">${ti("left",16)} Writing tasks</button>${tmHead(esc(t.unit||"WRITING TASK"),esc(t.title),t.intro?esc(t.intro):"")}
+  <div class="seg" style="margin-bottom:14px">${[["submitted","Waiting"],["reviewed","Reviewed"],["draft","Drafts"],["all","All"]].map(o=>`<button type="button" data-act="tkrf" data-v="${o[0]}" class="${f===o[0]?"on":""}">${o[1]} (${o[0]==="all"?resp.length:resp.filter(x=>x.status===o[0]).length})</button>`).join("")}</div>
+  <div class="stack">${list.map(card).join("")||'<div class="empty">Nothing here.</div>'}</div>`}
+Object.assign(ACT,{
+ tkopen(el){setR({ts:"tasks",view:"treview",id:el.dataset.id})},
+ tkrf(el){setR({...R(),rf:el.dataset.v})},
+ async tktoggle(el){const r=await db.from("tamil_tasks").update({status:el.dataset.s}).eq("id",el.dataset.id);if(r.error)return toast(v19msg(r.error));render()},
+ async tkdel(el){if(!confirm("Remove this task and all students' answers to it?"))return;const r=await db.from("tamil_tasks").delete().eq("id",el.dataset.id);if(r.error)return toast(v19msg(r.error));toast("Removed.");render()}});
+Object.assign(FORM,{
+ async tmtask(f,d){const lines=k=>String(d.get(k)||"").split("\n").map(x=>x.trim()).filter(Boolean);const qs=lines("questions"),gd=lines("guide");
+  if(!qs.length)return toast("Add at least one answer box.");
+  const r=await db.from("tamil_tasks").insert({title:String(d.get("title")).trim(),unit:String(d.get("unit")||"").trim()||null,level:d.get("level"),mode:d.get("mode"),minutes:+d.get("minutes")||null,kind:d.get("kind"),
+   intro:String(d.get("intro")||"").trim()||null,guide:gd.length?[{h:"Instructions",items:gd}]:[],questions:qs,status:"published"});
+  if(r.error)return toast(v19msg(r.error));toast("Task added. Tamil students can see it now.");render()},
+ async tkreview(f,d){const sc=d.get("score");const r=await db.rpc("tamil_task_review",{p_task:f.dataset.task,p_student:f.dataset.student,p_feedback:String(d.get("feedback")||""),p_score:sc===""?null:+sc});
+  if(r.error)return toast(v19msg(r.error));toast("Feedback sent.");render()}});
+
+/* ---- quizzes: set the unit and level of a Tamil quiz or assessment ---- */
+async function tmTestsAdmin(){
+ const {acts,atts}=await tmActs();const units=[...new Set(acts.map(a=>a.unit).filter(Boolean))];
+ const lv=cur=>`<option value="">No level</option>`+LEVELS.filter(l=>l[0]!=="Read").map(l=>`<option value="${l[0]}" ${cur===l[0]?"selected":""}>${l[1]}</option>`).join("");
+ const row=a=>{const n=new Set(atts.filter(t=>t.activity_id===a.id).map(t=>t.student_id)).size;
+  return `<div class="card activity tm-row"><div class="badge">${a.purpose==="tamil_assessment"?"Assessment":"Quiz"}</div><div class="info"><b>${esc(a.title)}</b><div class="muted small">${(a.questions||[]).length} questions · ${n} student${n===1?"":"s"} done</div>
+   <form data-form="tmactunit" data-id="${a.id}" class="tm-unitform"><input name="unit" list="tmActUnits" value="${esc(a.unit||"")}" placeholder="Unit" aria-label="Unit"><select name="level" aria-label="Level">${lv(a.level)}</select><button class="soft">Save</button></form></div>
+   <span class="chip ${a.status==="published"?"c-Completed":""}">${a.status==="published"?"Published":"Draft"}</span><button type="button" class="soft" data-act="libedit2" data-id="${a.id}">Open</button></div>`};
+ return `<div class="card stack"><p class="muted">Build these in <b>My library → Tamil students</b>, with the same question types and import as the research activities. <b>Assessment</b>: one attempt, answers checked at the end. <b>Quiz</b>: as many attempts as they like, with the answer and explanation after each question. Give each one a unit and a level so it appears in the right place on the unit page.</p>
+ <div class="createbar">${[["quiz","✎","Quiz or assessment","Multiple choice, true/false, assertion-reason, matching"],["reading","☰","Reading passage","A passage with questions beside it"]].map(c=>`<button type="button" class="createtile" data-act="tnew" data-k="${c[0]}"><i>${c[1]}</i><b>${c[2]}</b><span>${c[3]}</span></button>`).join("")}</div>
+ <div class="actions" style="margin-top:0"><button type="button" class="outline" data-act="tlib">Open My library → Tamil students</button></div></div>
+ <datalist id="tmActUnits">${units.map(u=>`<option value="${esc(u)}">`).join("")}</datalist>
+ <div class="stack" style="margin-top:14px">${acts.map(row).join("")||'<div class="empty">No Tamil assessments or quizzes yet.</div>'}</div>`}
+FORM.tmactunit=async(f,d)=>{const r=await db.from("activities").update({unit:String(d.get("unit")||"").trim()||null,level:d.get("level")||null}).eq("id",f.dataset.id);if(r.error)return toast(v19msg(r.error));toast("Saved.")};
 
 (async function init(){
  if(!db){$("app").innerHTML='<div class="notice">Could not load the Supabase library. Check your internet connection.</div>';return}
