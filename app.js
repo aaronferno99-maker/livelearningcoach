@@ -187,8 +187,8 @@ function go(p,t){
 }
 function buildNav(){
  let items;
- if(!user)items=[["home","Home"],["about","About"],["purpose","Research"],["framework","Framework"],["portfolio","Portfolio"],["contact","Contact"],["portals","Portals"],["join","Join live"]];
- else items=(TABS[role()]||[]).map(([t,l])=>["app:"+t,l]);
+ if(!user)items=[["home","Home"],["about","About"],["purpose","Research"],["framework","Framework"],["portfolio","Portfolio"],["contact","Contact"],["portals","Portals"],["tamil","Tamil portal"],["join","Join live"]];
+ else items=(TABS[role()]||[]).filter(t=>!t[2]).map(([t,l])=>["app:"+t,l]);
  $("nav").innerHTML=items.map(([k,l])=>{const tab=k.startsWith("app:")?k.slice(4):null;const act=tab?(S.page==="app"&&S.tab===tab):(S.page===k);return `<button data-act="nav" data-k="${k}" class="${act?"active":""}">${l}</button>`}).join("");
  $("who").textContent=user?`${profile?.full_name||user.email} · ${ROLE_NAME[role()]||""}`:"Not signed in";
  $("authBtn").textContent=user?"Sign out":"Sign in";
@@ -209,6 +209,7 @@ async function render(){
  try{
   if(S.page==="home"){a.innerHTML=`<div class="view-enter">${landingHome()}</div>`;startTelemetry()}else if(LAND.includes(S.page)){a.innerHTML=`<div class="view-enter">${landingSection(S.page)}</div>`}
   else if(S.page==="portfolio")a.innerHTML=portfolioPage();
+  else if(S.page==="tamil")a.innerHTML=`<div class="view-enter">${tamilLanding()}</div>`;
   else if(S.page.startsWith("staff-"))a.innerHTML=staffPage(S.page.slice(6));
   else if(S.page==="login")a.innerHTML=loginPage();
   else if(S.page==="forgot")a.innerHTML=forgotPage();
@@ -238,10 +239,13 @@ function landingHome(){
    <div id="liveLocCard" class="tele-item tele-refresh" title="Tap to refresh GPS location"><div class="tele-icon">📍</div><div><small>Location (tap for GPS)</small><strong id="liveLoc">Detecting…</strong></div></div>
  </div>
 
+
+
  <div class="head"><div class="eyebrow">PLATFORM DIRECTORY</div><h2>Choose a section to open</h2><p>Click any button below to smoothly open that workspace.</p></div>
  <div class="features three">
    <button class="feature" style="text-align:left" data-act="nav" data-k="framework">${SKILL_SVGS.Vocabulary}<h3>Six Skills Framework</h3><p>Interactive motion cards for Listening, Speaking, Reading, Writing, Grammar &amp; Vocabulary.</p></button>
    <button class="feature" style="text-align:left" data-act="nav" data-k="portals">${SKILL_SVGS.Grammar}<h3>Choose Your Portal</h3><p>Student, Professor, and Researcher sign-in workspaces.</p></button>
+   <button class="feature" style="text-align:left" data-act="tland" data-v="login"><svg viewBox="0 0 56 56" width="44" height="44" fill="none" aria-hidden="true"><rect x="6" y="6" width="44" height="44" rx="14" fill="rgba(165,120,101,0.16)"/><text x="26" y="36" text-anchor="middle" font-family="Noto Sans Tamil, Latha, Nirmala UI, sans-serif" font-size="22" font-weight="700" fill="#8a5f4e">அ</text><circle cx="41" cy="16" r="7" fill="#13A99B"/><text x="41" y="20" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="10" font-weight="800" fill="#fff">A</text></svg><h3>Tamil General English Portal</h3><p>For Tamil Department students: units, flipbooks, videos, quizzes and writing tasks.</p></button>
    <button class="feature" style="text-align:left" data-act="nav" data-k="purpose">${SKILL_SVGS.Reading}<h3>The Research</h3><p>Coastal narrative pedagogy, study purpose, and team.</p></button>
    <button class="feature" style="text-align:left" data-act="nav" data-k="portfolio">${SKILL_SVGS.Writing}<h3>Portfolio</h3><p>Academic profile, qualifications, and publications.</p></button>
    <button class="feature" style="text-align:left" data-act="nav" data-k="join">${SKILL_SVGS.Listening}<h3>Join Live</h3><p>Enter a classroom session code for live polls and quizzes.</p></button>
@@ -253,7 +257,7 @@ function landingSection(sec){
  const back=`<div class="actions" style="margin:0 0 14px"><button class="outline" data-act="nav" data-k="home">← Back to home</button></div>`;
  const bio=(p,tag)=>`<div class="card"><div class="eyebrow">${tag}</div><h3>${esc(p.name)}</h3><p class="muted">${esc(p.role)}<br>${esc(p.inst)}</p><p>${esc(p.short)}</p></div>`;
  const portal=k=>`<div class="card portal"><i>${PORTALS[k].icon}</i><h3>${PORTALS[k].label} portal</h3><p class="muted">${PORTALS[k].text}</p><button class="primary" data-act="nav" data-k="${k==="student"?"login":"staff-"+k}">${k==="student"?"Student login":PORTALS[k].label+" login"}</button>${k==="student"?`<button class="soft" data-act="nav" data-k="register">Register</button>`:""}</div>`;
- if(sec==="portals")return back+`<div class="head"><div class="eyebrow">LOG IN</div><h2>Choose your portal</h2></div><div class="features three">${["student","teacher","researcher"].map(portal).join("")}</div>`;
+ if(sec==="portals")return back+`<div class="head"><div class="eyebrow">LOG IN</div><h2>Choose your portal</h2></div><div class="features three">${["student","teacher","researcher"].map(portal).join("")}</div><div class="card portal tm-portal-card"><i>அ</i><h3>Tamil General English Portal</h3><p class="muted">For Tamil Department students: units, flipbooks, videos, quizzes and writing tasks in general English.</p><button class="primary" data-act="tland" data-v="login">Tamil student login</button><button class="soft" data-act="tland" data-v="register">Register</button></div>`;
  if(sec==="about")return back+`<div class="head"><div class="eyebrow">ABOUT THE WEBSITE</div><h2>What Live Language Coach is</h2></div><div class="card"><p>Live Language Coach is a web-based English learning platform for undergraduate students across six skills with guided materials, practice activities, assessments and personal feedback.</p></div>`;
  if(sec==="framework"){
   const desc={Listening:"Podcasts, conversations and comprehension.",Speaking:"Recorded responses, dialogues and role-play.",Reading:"Passages, inference and vocabulary in context.",Writing:"Paragraphs, emails and narratives with rubric feedback.",Grammar:"Sentence construction, tense and error correction.",Vocabulary:"Word banks, contextual use and word games."};
@@ -2593,7 +2597,7 @@ const ti=(k,s=20)=>`<svg class="ti" width="${s}" height="${s}" viewBox="0 0 24 2
 const TMNAV=[["thome","Home","home"],["tall","All","all"],["tflip","Flipbooks","book"],["tvideo","Videos","video"],["tassess","Assessments","check"],["tquiz","Quizzes","quiz"],["tlive","Live quiz","live"],["profile","Account","user"]];
 TABS.tamil=TMNAV.map(x=>[x[0],x[1]]);
 const tmBand=()=>`<div class="tmx-band" role="navigation" aria-label="Tamil students' portal">${TMNAV.map(([k,l,i])=>`<button type="button" class="${S.tab===k?"on":""}" data-act="tgo" data-k="${k}"${S.tab===k?' aria-current="page"':""}>${ti(i)}<span>${l}</span></button>`).join("")}</div>`;
-const tmShell=h=>`<div class="tmx">${tmBand()}<div class="tmx-sheet">${h}</div></div>`;
+const tmShell=h=>`<div class="tmx">${h}</div>`;
 const tmPl=w=>w==="Quiz"?"Quizzes":w+"s";
 const TT={flipbook:["Flipbook","book","tflip","c1"],video:["Video","video","tvideo","c2"],assessment:["Assessment","check","tassess","c3"],quiz:["Quiz","quiz","tquiz","c4"]};
 function tmItems(st){
@@ -2648,7 +2652,7 @@ Object.assign(ACT,{
  tskill(el){RUN.st=null;S.tab="tall";S.r={skill:el.dataset.v};buildNav();render();window.scrollTo(0,0)},
  tfilt(el){const r={...R()};r[el.dataset.f]=el.dataset.v||undefined;setR(r)}});
 FORM.tsearch=(f,d)=>{RUN.st=null;S.tab="tall";S.r={q:String(d.get("q")||"").trim(),t:d.get("t")==="video"?"video":undefined};buildNav();render();window.scrollTo(0,0)};
-const _buildNav19b=buildNav;buildNav=function(){_buildNav19b();document.body.classList.toggle("tm-theme",!!user&&role()==="tamil")};
+const _buildNav19b=buildNav;buildNav=function(){_buildNav19b();document.body.classList.remove("tm-theme")};
 
 /* ---------- v19c: detail pages (reader + side panel) and results with a filter sidebar ---------- */
 TI.share='<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>';
@@ -2953,6 +2957,429 @@ async function tmTestsAdmin(){
  <datalist id="tmActUnits">${units.map(u=>`<option value="${esc(u)}">`).join("")}</datalist>
  <div class="stack" style="margin-top:14px">${acts.map(row).join("")||'<div class="empty">No Tamil assessments or quizzes yet.</div>'}</div>`}
 FORM.tmactunit=async(f,d)=>{const r=await db.from("activities").update({unit:String(d.get("unit")||"").trim()||null,level:d.get("level")||null}).eq("id",f.dataset.id);if(r.error)return toast(v19msg(r.error));toast("Saved.")};
+
+/* ---------- v19e: Tamil students' portal on the landing page, the Portals page and the menu ---------- */
+function tamilLanding(){
+ return `<div class="tm-land tm-land-page"><span class="tm-land-mark" aria-hidden="true">அ→A</span><div class="tm-land-text"><div class="tm-land-eye">FOR TAMIL DEPARTMENT STUDENTS</div><h2>Tamil General English Portal</h2><p>General English for Tamil Department students. This portal is separate from the research.</p></div></div>
+ <div class="tm-land-grid"><div>${tamilAuthCard()}</div><div class="card tm-land-what"><h3>What you will find inside</h3><ul>
+  <li><b>Units</b> with a text to read, vocabulary, exercises from K1 to K5, practical activities and a reflection</li>
+  <li><b>Flipbooks</b> you can turn page by page, with read aloud</li><li><b>Videos</b>: short lessons</li>
+  <li><b>Quizzes</b> with the answer and explanation after each question, and one-attempt <b>assessments</b></li>
+  <li><b>Writing tasks</b> your professor reads and comments on</li><li><b>Live quiz</b> in class with a code</li></ul>
+  <p class="muted small">Your password is your last name followed by your year of birth, for example Selvam2006.</p></div></div>`}
+ACT.tland=el=>{S.tm=el.dataset.v==="register"?"register":"login";go("tamil");setTimeout(()=>window.scrollTo(0,0),200)};
+
+/* =====================================================================
+   v20: Tamil portal in the site's own style; flip textbook (drag the page,
+   paper sound, read aloud, tap a word); vocabulary with the teacher's own
+   voice; K6 Creating with document formats
+   ===================================================================== */
+TABS.tamil=[["thome","Home"],["tunits","Units"],["tall","Library"],["ttasks","Tasks"],["tvocab","Words"],["tlive","Live quiz"],["profile","Account"],
+ ["tflip","Flipbooks",1],["tvideo","Videos",1],["tassess","Assessments",1],["tquiz","Quizzes",1]];
+TI.cards='<rect x="3" y="6" width="13" height="15" rx="2"/><path d="M8 3h11a2 2 0 012 2v12"/>';
+TI.sound='<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7"/>';
+TI.mute='<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l4 6M21 9l-4 6"/>';
+TI.mic='<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>';
+TI.ra='<path d="M4 14v-2a8 8 0 0116 0v2"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/>';
+TI.toc='<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>';
+TI.eye='<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
+if(!LEVELS.some(l=>l[0]==="K6")){LEVELS.splice(LEVELS.findIndex(l=>l[0]==="K5")+1,0,["K6","K6 Creating","Create your own workplace documents in the correct format.","pencil"]);LV.K6=LEVELS.find(l=>l[0]==="K6")}
+const TT6={flipbook:"c1",video:"c2",assessment:"c3",quiz:"c4",task:"c6"};
+
+/* ---------- items and cards (compact) ---------- */
+function tmItems(st){
+ const M=(st.media||[]).map(m=>({id:m.id,type:m.section==="video"?"video":"flipbook",title:m.title,intro:m.intro,skill:null,created_at:m.created_at,url:m.url,unit:m.unit||null,book:m.book_url||null}));
+ const A=(st.activities||[]).map(a=>({id:a.id,type:a.purpose==="tamil_assessment"?"assessment":"quiz",title:a.title,intro:a.intro,skill:a.skill,created_at:a.created_at,n:a.n,a,unit:a.unit||null,level:a.level||null}));
+ const K=(st.tasks||[]).map(k=>({id:k.id,type:"task",title:k.title,intro:k.intro,skill:"Writing",created_at:k.created_at,n:(k.questions||[]).length,k,unit:k.unit||null,level:k.level||null}));
+ return [...M,...A,...K]}
+function tmStatus(it){
+ if(it.a){const d=tmDone(it.a),open=(it.a.attempts||[]).some(t=>t.status==="open");
+  if(it.type==="assessment"&&d.length){const l=d.slice(-1)[0];return [`<span class="tmc-st ok">Done · ${l.score}/${l.total}</span>`,true]}
+  return [open?'<span class="tmc-st go">In progress</span>':d.length?`<span class="tmc-st ok">Best ${Math.round(tmBest(it.a))}%</span>`:it.type==="assessment"?'<span class="tmc-st go">To do</span>':"",false]}
+ if(it.k){const s=tmTaskState(it.k),r=it.k.response;
+  return [s==="reviewed"?`<span class="tmc-st ok">Reviewed${r.score!=null?` · ${r.score}/10`:""}</span>`:s==="submitted"?'<span class="tmc-st ok">Submitted</span>':s==="draft"?'<span class="tmc-st go">Draft</span>':"",false]}
+ return ["",false]}
+function tmCard(it){
+ const [lab,ic,tab]=TT[it.type],[st,locked]=tmStatus(it);
+ const act=it.a?`data-act="tstart2" data-t="${tab}"`:it.k?`data-act="topen2" data-t="ttasks" data-v="task"`:`data-act="topen2" data-t="${tab}" data-v="${it.type==="video"?"watch":"book"}"`;
+ const lv=it.level&&LV[it.level]?LV[it.level][1]:"";
+ const meta=[lab,lv,it.a?`${it.n} question${it.n===1?"":"s"}`:it.k?(it.k.kind==="format"?"Format":`${it.n} answer${it.n===1?"":"s"}`):""].filter(Boolean).join(" · ");
+ return `<${locked?"div":"button type=\"button\""} class="tmc" ${locked?"":act} data-id="${it.id}"><span class="tmc-ic ${TT6[it.type]}">${ti(ic,18)}</span><span class="tmc-b"><b>${esc(it.title)}</b><small>${esc(meta)}</small></span>${st}</${locked?"div":"button"}>`}
+
+/* ---------- home ---------- */
+async function tamilHome2(){
+ const st=await tmLoad(),me=st.student||{},items=tmItems(st),A=st.activities;
+ const pend=A.filter(a=>a.purpose==="tamil_assessment"&&!tmDone(a).length).length,sv=lgSaved();
+ const fb=items.filter(i=>i.k&&tmTaskState(i.k)==="reviewed"&&i.k.response.reviewed_at&&Date.now()-new Date(i.k.response.reviewed_at)<14*864e5).length;
+ const units=tmUnits(items),cnt=k=>items.filter(i=>i.type===k).length;
+ const q=(k,l,ic,n,t)=>`<button type="button" class="tmq" data-act="${t?"tlib":"tgo"}" data-k="${k}"><span class="tmc-ic ${TT6[k]||"c5"}">${ti(ic,16)}</span><span>${l}</span>${n!=null?`<em>${n}</em>`:""}</button>`;
+ const recent=[...items].sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))).slice(0,5);
+ return `${sv?`<div class="card lg-resume"><div><div class="eyebrow">YOUR QUIZ IS STILL ON</div><h3>${esc(sv.title||"Live quiz")}</h3></div><button type="button" class="primary" data-act="lgresume">Resume quiz →</button></div>`:""}
+ <section class="tmh"><div><div class="eyebrow">TAMIL GENERAL ENGLISH PORTAL</div><h1>Vanakkam, ${esc((profile?.full_name||"").split(" ")[0]||"friend")}</h1><p class="muted">${esc(me.roll_no||"")}${me.department?` · ${esc(me.department)}`:""}${me.year?` · ${tmYr(me.year)} Year`:""}</p></div>
+  ${tmSearch20("")}</section>
+ ${pend||fb?`<div class="tmn">${pend?`<span>${ti("check",16)} ${pend} assessment${pend>1?"s":""} to do</span>`:""}${fb?`<button type="button" class="linklike" data-act="tgo" data-k="ttasks">${ti("pencil",16)} New feedback on ${fb} task${fb>1?"s":""}</button>`:""}</div>`:""}
+ ${units.length?`<section class="tms"><div class="tms-h"><h2>Continue your unit</h2><button type="button" class="linklike" data-act="tgo" data-k="tunits">All units</button></div><div class="tmu-row">${units.map(([u,L])=>tmUnitCard(u,L)).join("")}</div></section>`:""}
+ <section class="tms"><div class="tms-h"><h2>Library</h2></div><div class="tmq-row">${q("flipbook","Books","book",cnt("flipbook"),1)}${q("video","Videos","video",cnt("video"),1)}${q("quiz","Quizzes","quiz",cnt("quiz"),1)}${q("assessment","Tests","check",cnt("assessment"),1)}${q("ttasks","Tasks","pencil",cnt("task"))}${q("tvocab","Words","cards",(st.vocab||[]).length)}${q("tlive","Live quiz","live",null)}</div></section>
+ <section class="tms"><div class="tms-h"><h2>Recently added</h2><button type="button" class="linklike" data-act="tgo" data-k="tall">See all</button></div><div class="tmc-list">${recent.map(tmCard).join("")||'<div class="empty">Nothing added yet.</div>'}</div></section>`}
+ACT.tlib=el=>{RUN.st=null;S.tab="tall";S.r={t:el.dataset.k};buildNav();render();window.scrollTo(0,0)};
+function tmUnitCard(u,L){const doable=L.filter(i=>i.a||i.k),done=doable.filter(tmDoneItem).length,pct=doable.length?Math.round(done/doable.length*100):0;const [no,...rest]=u.split(":");
+ return `<button type="button" class="tmu-card" data-act="tunit" data-v="${esc(u)}"><span class="tmu-no">${esc(no.trim())}</span><b>${esc((rest.join(":")||u).trim())}</b><span class="tmu-bar" aria-hidden="true"><i style="width:${pct}%"></i></span><span class="tmu-meta">${done} of ${doable.length} done · ${pct}%</span></button>`}
+
+/* ---------- units ---------- */
+async function tamilUnits(){
+ const r=R(),st=await tmLoad(),items=tmItems(st),units=tmUnits(items);
+ if(r.view==="unit"){const L=items.filter(i=>i.unit===r.id);if(!L.length)return '<div class="card">This unit is not available.</div>';
+  const doable=L.filter(i=>i.a||i.k),done=doable.filter(tmDoneItem).length,pct=doable.length?Math.round(done/doable.length*100):0;
+  const lvls=LEVELS.filter(l=>L.some(i=>tmLevelOf(i)===l[0])),other=L.filter(i=>!LV[tmLevelOf(i)]);
+  const words=(st.vocab||[]).filter(v=>v.unit===r.id);
+  const sec=(key,title,desc,list,extra="")=>{const d=list.filter(tmDoneItem).length,n=list.filter(i=>i.a||i.k).length;
+   return `<section class="tmu-sec" id="lv-${esc(key).replace(/\s+/g,"-")}"><div class="tmu-sh"><div><h2>${esc(title)}</h2><p class="muted">${esc(desc)}</p></div>${n?`<span class="tmc-st ${d===n?"ok":""}">${d}/${n}</span>`:""}</div><div class="tmc-list">${extra}${list.map(tmCard).join("")}</div></section>`};
+  const wordsCard=words.length?`<button type="button" class="tmc" data-act="tgo" data-k="tvocab"><span class="tmc-ic c5">${ti("cards",18)}</span><span class="tmc-b"><b>Word bank: ${words.length} words</b><small>Meaning · pronunciation · how to use · flashcards</small></span></button>`:"";
+  return `<button type="button" class="tmd-back" data-act="tgo" data-k="tunits">${ti("left",16)} All units</button>
+   <div class="card tmu-head"><div><div class="eyebrow">${esc(r.id.split(":")[0])}</div><h1>${esc((r.id.split(":").slice(1).join(":")||r.id).trim())}</h1><p class="muted">${L.length} items · ${done} of ${doable.length} done</p></div><div class="tmu-ring" style="--p:${pct}"><b>${pct}%</b></div></div>
+   <div class="tmu-steps" role="navigation" aria-label="Levels">${lvls.map(l=>`<button type="button" data-act="tjump" data-v="lv-${l[0].replace(/\s+/g,"-")}">${esc(l[0])}</button>`).join("")}</div>
+   ${lvls.map(l=>sec(l[0],l[1],l[2],L.filter(i=>tmLevelOf(i)===l[0]),l[0]==="Vocabulary"?wordsCard:"")).join("")}${other.length?sec("More","More","Other material in this unit.",other):""}`}
+ return `<div class="head"><div class="eyebrow">TAMIL GENERAL ENGLISH PORTAL</div><h1>Units</h1><p>Each unit has a book to read, vocabulary, exercises from K1 to K6, practical activities and a reflection.</p></div>
+  <div class="tmu-row">${units.map(([u,L])=>tmUnitCard(u,L)).join("")||'<div class="empty">No units yet.</div>'}</div>`}
+
+/* ---------- library (all items) with a compact filter bar ---------- */
+async function tmResults2(types,label){
+ const r=R(),st=await tmLoad(),all=tmItems(st);let items=all.filter(i=>types.includes(i.type));
+ const multi=types.length>1,f=multi&&r.t&&r.t!=="all"?r.t:null,un=r.unit||null,stt=r.st||null,q=(r.q||"").trim().toLowerCase();
+ if(f)items=items.filter(i=>i.type===f);if(un)items=items.filter(i=>i.unit===un);
+ if(q)items=items.filter(i=>`${i.title} ${i.intro||""} ${i.skill||""} ${i.unit||""} ${i.level||""}`.toLowerCase().includes(q));
+ if(stt)items=items.filter(i=>(i.a||i.k)&&(stt==="done"?tmDoneItem(i):!tmDoneItem(i)));
+ const units=[...new Set(all.filter(i=>types.includes(i.type)).map(i=>i.unit).filter(Boolean))];
+ const chip=(k,v,l,on)=>`<button type="button" class="tmf ${on?"on":""}" data-act="tfilt" data-f="${k}" data-v="${esc(v)}">${l}</button>`;
+ const byLevel=types.length===1&&types[0]==="task";
+ const groups=byLevel?[...LEVELS.map(l=>[l[1],items.filter(i=>i.level===l[0])]),["More",items.filter(i=>!LV[i.level])]].filter(g=>g[1].length):[[null,items]];
+ return `<div class="head"><div class="eyebrow">TAMIL GENERAL ENGLISH PORTAL</div><h1>${esc(label)}</h1></div>
+  ${multi?tmSearch20(r.q):""}
+  <div class="tmf-bar">${multi?chip("t","","All",!f)+Object.entries(TT).map(([k,v])=>chip("t",k,tmPl(v[0]),f===k)).join(""):""}
+   ${units.length>1?`<select data-chg="tsel" data-f="unit" aria-label="Unit"><option value="">All units</option>${units.map(u=>`<option ${un===u?"selected":""}>${esc(u)}</option>`).join("")}</select>`:""}
+   <select data-chg="tsel" data-f="st" aria-label="Progress"><option value="">Any progress</option><option value="new" ${stt==="new"?"selected":""}>Not done yet</option><option value="done" ${stt==="done"?"selected":""}>Done</option></select></div>
+  ${groups.map(([g,L])=>`${g?`<h2 class="tmf-g">${esc(g)}</h2>`:""}<div class="tmc-list">${L.map(tmCard).join("")}</div>`).join("")||`<div class="empty">${q||f||stt||un?"Nothing matches. Try another filter.":"Nothing here yet."}</div>`}`}
+const tmSearch20=(q)=>`<form data-form="tsearch" class="tms-search" role="search">${ti("search",18)}<input type="search" name="q" value="${esc(q||"")}" placeholder="Search books, quizzes, tasks" aria-label="Search"><button class="primary">Search</button></form>`;
+Object.assign(TAB,{tall:tmWrap(()=>tmResults2(["flipbook","video","assessment","quiz","task"],"Library")),
+ tassess:tmWrap(()=>R().view==="run"?RUN.page():tmResults2(["assessment"],"Tests")),tquiz:tmWrap(()=>R().view==="run"?RUN.page():tmResults2(["quiz"],"Quizzes")),
+ tflip:tmWrap(async()=>{const r=R();if(r.view==="book"){const st=await tmLoad(),m=st.media.find(x=>x.id===r.id);return m?tmDetail(m,st):'<div class="card">Not available.</div>'}return tmResults2(["flipbook"],"Books")}),
+ tvideo:tmWrap(async()=>{const r=R();if(r.view==="watch"){const st=await tmLoad(),m=st.media.find(x=>x.id===r.id);return m?tmDetail(m,st):'<div class="card">Not available.</div>'}return tmResults2(["video"],"Videos")})});
+FORM.tsearch=(f,d)=>{RUN.st=null;S.tab="tall";S.r={q:String(d.get("q")||"").trim()};buildNav();render();window.scrollTo(0,0)};
+
+/* ---------- book and video page ---------- */
+async function tmDetail(m,st){
+ const isV=m.section==="video",back=`<button type="button" class="tmd-back" data-act="tgo" data-k="${m.unit?"tunits":isV?"tvideo":"tflip"}">${ti("left",16)} ${m.unit?"Back":isV?"All videos":"All books"}</button>`;
+ const head=`<div class="tmd-head"><span class="tmc-ic ${isV?"c2":"c1"}">${ti(isV?"video":"book",18)}</span><div><h1>${esc(m.title)}</h1>${m.intro?`<p class="muted">${esc(m.intro)}</p>`:""}</div><button type="button" class="soft tmd-sh" data-act="tshare" data-n="${esc(m.title)}">${ti("share",16)}<span>Share</span></button></div>`;
+ if(m.book_url){S.after=()=>bookStart(m);return back+head+bookShell()}
+ const u=await tmUrl(m);let body;
+ if(isV)body=`<div class="card">${await tmPlayer(m)}</div>`;
+ else if(u&&tmIsPdf(m,u)){S.after=()=>fbStart(m.id,u);body=`<div class="card tmd-reader" id="tmReader"><div class="tmd-tools"><span class="tmd-page"><input id="fbPageIn" type="number" min="1" value="1" data-chg="fbjump" aria-label="Page number"> / <b id="fbTotal">…</b></span><span class="tmd-nav"><button type="button" class="outline" data-act="fbgo" data-d="-1" id="fbPrev" disabled aria-label="Previous page">${ti("left",18)}</button><button type="button" class="primary" data-act="fbgo" data-d="1" id="fbNext" disabled aria-label="Next page">${ti("right",18)}</button></span></div><div class="fbook" id="fbook"><div class="fb-stage" id="fbStage"><canvas id="fbCanvas" aria-label="Book page"></canvas><div class="fb-load" id="fbLoad">Opening…</div></div></div><p class="tmd-prog" id="fbNum"></p></div>`}
+ else{const d=driveId(u),src=d?`https://drive.google.com/file/d/${d}/preview`:u;body=src&&/^https:\/\//i.test(src)?`<div class="fb-embed"><iframe src="${esc(src)}" title="${esc(m.title)}" allow="fullscreen" allowfullscreen loading="lazy"></iframe></div>`:'<div class="card">This book could not be opened.</div>'}
+ return back+head+body}
+
+/* ---------- the flip textbook ---------- */
+const BK={pf:null,book:null,url:null,page:0,n:0,sound:true,ctx:null,snd:false,unit:null,reading:false};
+try{BK.sound=localStorage.getItem("llc_bk_sound")!=="0"}catch(e){}
+const bookShell=()=>`<div class="bk-wrap" id="bkWrap"><div class="bk-tools">
+  ${raOK()?`<button type="button" class="bk-btn bk-ra" id="bkRa" data-act="bkRead">${ti("ra",16)}<span>Read aloud</span></button><select data-chg="raRate" aria-label="Reading speed"><option value="0.8" ${RA.rate<1?"selected":""}>Slow</option><option value="1" ${RA.rate==1?"selected":""}>Normal</option><option value="1.2" ${RA.rate>1?"selected":""}>Fast</option></select><select data-chg="raVoice" aria-label="Voice"><option value="female" ${RA.voice==="female"?"selected":""}>Female</option><option value="male" ${RA.voice==="male"?"selected":""}>Male</option></select>`:""}
+  <button type="button" class="bk-btn" data-act="bkSound" id="bkSnd" aria-label="Page sound">${ti(BK.sound?"sound":"mute",16)}</button>
+  <span class="bk-nav"><button type="button" class="bk-btn" data-act="bkGo" data-d="-1" aria-label="Previous page">${ti("left",16)}</button>
+   <form class="bk-pg" data-form="bkPg" novalidate><label for="bkPg" class="sr-only">Go to page</label><input id="bkPg" name="p" type="number" inputmode="numeric" min="1" placeholder="…" aria-label="Page number"><span id="bkOf">/ …</span></form>
+   <button type="button" class="bk-btn" data-act="bkGo" data-d="1" aria-label="Next page">${ti("right",16)}</button></span>
+  <button type="button" class="bk-btn" data-act="bkContents" aria-label="Contents" title="Contents">${ti("toc",16)}</button>
+  <button type="button" class="bk-btn" data-act="bkFull" aria-label="Full screen">${ti("full",16)}</button></div>
+ <div class="bk-stage" id="bkStage"><div class="bk-load" id="bkLoad">Opening the book…</div></div>
+ <p class="bk-hint muted small">Type a page number, open the contents, drag a page corner or swipe. Tap an <span class="vw-demo">underlined word</span> to hear it and see its meaning.</p></div>`;
+function loadPageFlip(){if(window.St&&window.St.PageFlip)return Promise.resolve(window.St);
+ return new Promise((res,rej)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js";s.onload=()=>res(window.St);s.onerror=()=>rej(new Error("The book could not load. Check your internet connection."));document.head.appendChild(s)})}
+function vocabFor(unit){return (TM.st?.vocab||[]).filter(v=>!unit||v.unit===unit)}
+function vocabRegex(list){const alts=[];list.forEach(v=>{String(v.word).split(/\s*[()\/]\s*/).map(x=>x.trim()).filter(x=>x.length>2).forEach(x=>alts.push([x,v.id]))});
+ alts.sort((a,b)=>b[0].length-a[0].length);return {alts,re:alts.length?new RegExp("\\b("+alts.map(a=>a[0].replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|")+")(s|es)?\\b","i"):null}}
+function bkBlock(b,base,H,vmap){
+ const hid=b.hid!=null?` data-hid="${b.hid}"`:"";
+ switch(b.t){
+  case "h1":return `<h1 class="bk-h1"${hid}>${esc(b.x)}</h1>`;
+  case "h2":return `<h2 class="bk-h2"${hid}>${esc(b.x)}</h2>`;
+  case "h3":return `<h3 class="bk-h3"${hid}>${esc(b.x)}</h3>`;
+  case "say":return b.cont?`<p class="bk-say bk-cont">${esc(b.x)}</p>`:`<p class="bk-say"><b class="bk-who bk-${b.who==="Manager"?"m":"s"}">${esc(b.who)}</b> ${esc(b.x)}</p>`;
+  case "img":{const mw=(BK.W||400)-2*bkPad(BK.W||400),k=Math.min(mw/b.w,H*.34/b.h,1),iw=Math.floor(b.w*k),ih=Math.floor(b.h*k); /* exact size, so the page is measured right before the picture loads */
+   return `<figure class="bk-fig"><img src="${base}${b.src}" width="${iw}" height="${ih}" alt="${esc(b.cap||"")}" style="width:${iw}px;height:${ih}px;max-width:100%">${b.cap?`<figcaption>${esc(b.cap)}</figcaption>`:""}</figure>`}
+  case "ul":case "ol":return `<${b.t} class="bk-list"${b.t==="ol"&&b.start>1?` start="${b.start}"`:""}>${b.items.map(i=>`<li>${i}</li>`).join("")}</${b.t}>`;
+  case "table":{const tick=b.head.map((h,i)=>i>0&&b.rows.every(r=>String(r[i]||"").trim().length<=2));
+   return `<table class="bk-tab"><thead><tr>${b.head.map((h,i)=>`<th${tick[i]?' class="bk-tick"':""}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${b.rows.map(r=>`<tr>${r.map((c,i)=>`<td${tick[i]?' class="bk-tick"':""}>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`}
+  case "vocab":{const v=vmap[String(b.w).toLowerCase()];return `<div class="bk-voc">${v?`<button type="button" class="vw vw-head" data-act="vw" data-id="${v.id}">${esc(b.w)}</button>`:`<b>${esc(b.w)}</b>`}${v&&v.ipa?` <span class="bk-ipa">${esc(v.ipa)}</span>`:""}<span>${esc(b.m)}</span><i>${esc(b.e)}</i></div>`}
+  default:return `<p${b.cont?' class="bk-cont"':""}>${b.h||esc(b.x||"")}</p>`}}
+/* split inline html (only <b>, <i>) after k words, closing and reopening tags */
+function bkWords(h){const tk=String(h).split(/(<[^>]+>)/).flatMap(p=>p.startsWith("<")?[p]:p.split(/(\s+)/)).filter(x=>x!=="");
+ const n=tk.filter(t=>!t.startsWith("<")&&t.trim()).length;
+ const cut=k=>{let w=0,i=0;const st=[];for(;i<tk.length;i++){const t=tk[i];if(t.startsWith("</"))st.pop();else if(t.startsWith("<"))st.push(t.match(/^<(\w+)/)[1]);else if(t.trim()){if(w===k)break;w++}}
+  const head=tk.slice(0,i).join("").trimEnd()+st.slice().reverse().map(x=>`</${x}>`).join(""),tail=st.map(x=>`<${x}>`).join("")+tk.slice(i).join("").trimStart();return [head,tail]};
+ return {n,cut}}
+function bkSplitter(b){
+ if(b.t==="p"){const w=bkWords(b.h||esc(b.x||""));return w.n>=10?{n:w.n,min:4,make:k=>{const [a,r]=w.cut(k);return [{...b,h:a},{...b,h:r,cont:1}]}}:null}
+ if(b.t==="say"){const w=String(b.x).split(/\s+/);return w.length>=10?{n:w.length,min:4,make:k=>[{...b,x:w.slice(0,k).join(" ")},{...b,x:w.slice(k).join(" "),cont:1}]}:null}
+ if(b.t==="ul"||b.t==="ol"){const n=b.items.length;return n>1?{n,min:1,make:k=>[{...b,items:b.items.slice(0,k)},{...b,items:b.items.slice(k),start:(b.start||1)+k}]}:null}
+ if(b.t==="table"){const n=b.rows.length;return n>1?{n,min:1,make:k=>[{...b,rows:b.rows.slice(0,k)},{...b,rows:b.rows.slice(k)}]}:null}
+ return null}
+const bkPad=W=>Math.round(W*.06);
+const bkInStyle=W=>`--bkf:${bkFont(W)}px;padding:${bkPad(W)}px ${bkPad(W)}px ${Math.round(bkPad(W)*1.55)}px`;
+/* fill each page to the bottom: paragraphs, dialogue, lists and tables continue on the next page */
+function bkPaginate(book,W,H,base,unit){BK.W=W;
+ const list=vocabFor(unit),vmap={};list.forEach(v=>vmap[String(v.word).toLowerCase()]=v);
+ const meas=document.createElement("div");meas.className="bk-page";meas.style.cssText=`position:absolute;left:-10000px;top:0;width:${W}px;height:${H}px;visibility:hidden`;
+ const inner=document.createElement("div");inner.className="bk-in";inner.style.cssText=bkInStyle(W);meas.appendChild(inner);document.body.appendChild(meas);
+ const {re,alts}=vocabRegex(list);let seen=new Set(); /* words are underlined while the page is measured (a tappable word never breaks across lines) */
+ const R=b=>bkBlock(b,base,H,vmap),isH=h=>/^<h[123]/.test(h);
+ const mk=html=>{if(!re||isH(html))return [html,[]];const s2=new Set(seen),out=bkMark(html,re,alts,s2);return [out,[...s2].filter(x=>!seen.has(x))]};
+ const pages=[];let cur=[];const deferred=[];
+ const fits=()=>inner.scrollHeight<=inner.clientHeight+1;
+ const tryAdd=html=>{const [m,ids]=mk(html);inner.insertAdjacentHTML("beforeend",m);if(fits()){cur.push(m);ids.forEach(x=>seen.add(x));return true}inner.lastElementChild.remove();return false};
+ const force=html=>{const [m,ids]=mk(html);inner.insertAdjacentHTML("beforeend",m);cur.push(m);ids.forEach(x=>seen.add(x))};
+ const hasContent=()=>cur.some(h=>!isH(h));
+ const newPage=()=>{const carry=[];while(cur.length&&isH(cur[cur.length-1]))carry.unshift(cur.pop());
+  if(cur.length)pages.push(cur.join(""));cur=carry;inner.innerHTML=carry.join("");seen=new Set();
+  deferred.splice(0).forEach(b=>{const h=R(b);if(!tryAdd(h))force(h)})};
+ const place=b=>{const html=R(b);if(tryAdd(html))return;
+  const sp=bkSplitter(b);
+  if(sp){let lo=sp.min,hi=sp.n-sp.min,best=0;
+   while(lo<=hi){const mid=(lo+hi)>>1;inner.insertAdjacentHTML("beforeend",mk(R(sp.make(mid)[0]))[0]);const ok=fits();inner.lastElementChild.remove();if(ok){best=mid;lo=mid+1}else hi=mid-1}
+   if(best){const [a,r]=sp.make(best);force(R(a));newPage();return place(r)}}
+  if(hasContent()){newPage();return place(b)}
+  force(html)};
+ let hid=0;const heads=[];
+ for(const b0 of book.blocks){const b={...b0};
+  if(/^h[123]$/.test(b.t)){b.hid=hid++;heads.push({id:b.hid,t:b.t,x:b.x});if(deferred.length&&hasContent())newPage()}
+  if(b.t==="img"&&hasContent()){const h=R(b);if(!tryAdd(h))deferred.push(b);continue} /* a picture that does not fit waits; the text keeps flowing */
+  place(b)}
+ if(deferred.length)newPage();
+ if(cur.length)pages.push(cur.join(""));
+ /* contents page */
+ const where=id=>pages.findIndex(p=>p.includes(` data-hid="${id}"`));
+ const mkToc=all=>`<h2 class="bk-h2">Contents</h2><ol class="bk-toc">${heads.filter(h=>h.t==="h2"||(all&&h.t==="h3"&&/^K\d/.test(h.x))).map(h=>`<li class="${h.t}"><button type="button" class="bk-tocl" data-act="bkTo" data-p="${where(h.id)+2}"><span>${esc(h.x.replace(/^UNIT I:\s*/i,""))}</span><i></i><b>${where(h.id)+2}</b></button></li>`).join("")}</ol>`;
+ inner.innerHTML=mkToc(true);const toc=fits()?inner.innerHTML:mkToc(false);meas.remove();
+ return {pages:[toc,...pages]}}
+function bkMark(html,re,alts,seen=new Set()){ /* underline the first use of each word on a page */
+ const box=document.createElement("div");box.innerHTML=html;
+ const walk=n=>{for(const c of [...n.childNodes]){if(c.nodeType===3){let m,frag=null,last=0;const s=c.nodeValue;
+    const g=new RegExp(re.source,"gi");while((m=g.exec(s))){const hit=alts.find(a=>a[0].toLowerCase()===m[1].toLowerCase());if(!hit||seen.has(hit[1]))continue;seen.add(hit[1]);
+     frag=frag||document.createDocumentFragment();frag.append(s.slice(last,m.index));const b=document.createElement("button");b.type="button";b.className="vw";b.dataset.act="vw";b.dataset.id=hit[1];b.textContent=m[0];frag.append(b);last=m.index+m[0].length}
+    if(frag){frag.append(s.slice(last));c.replaceWith(frag)}}
+   else if(c.nodeType===1&&!["BUTTON","FIGCAPTION","H1","H2","H3","B"].includes(c.tagName))walk(c)}};
+ walk(box);return box.innerHTML}
+const bkFont=W=>Math.max(11,Math.min(16,Math.round(W/29)));
+function bkGoTo(p){if(!BK.pf)return;const last=BK.n-2,idx=Math.max(1,Math.min(last,Math.round(+p)||1)),cur=BK.pf.getCurrentPageIndex();
+ if(Math.abs(idx-cur)<=2)BK.pf.flip(idx);else{paperSound();BK.pf.turnToPage(idx);BK.upd&&BK.upd()}}
+async function bookStart(m){
+ const stage=$("bkStage");if(!stage)return;
+ try{
+  const [St,book]=await Promise.all([loadPageFlip(),fetch(m.book_url,{cache:"no-cache"}).then(r=>{if(!r.ok)throw new Error("The book file is missing.");return r.json()})]);
+  if(!$("bkStage"))return;
+  const cw=stage.clientWidth,vh=window.innerHeight,two=cw>=760;
+  let W=two?Math.min(Math.floor(cw/2)-4,470):Math.min(cw-4,480),H=Math.round(W*1.414);
+  const maxH=Math.max(400,vh-(two?130:150));if(H>maxH){H=maxH;W=Math.round(H/1.414)}
+  const base=m.book_url.replace(/[^/]*$/,"");const {pages}=bkPaginate(book,W,H,base,m.unit);
+  const [no,...rest]=(book.title||m.title).split(":");
+  const cover=`<div class="bk-page bk-cover" data-density="hard"><div class="bk-cv"><span class="bk-cv-mark">அ→A</span><div class="bk-cv-no">${esc(no.trim())}</div><div class="bk-cv-t">${esc((rest.join(":")||no).trim())}</div><div class="bk-cv-s">Tamil General English Portal<br>Live Language Coach</div></div></div>`;
+  const back=`<div class="bk-page bk-cover bk-back" data-density="hard"><div class="bk-cv"><div class="bk-cv-s">End of ${esc(no.trim())}</div><div class="bk-cv-t" style="font-size:1.4em">Well done!</div><div class="bk-cv-s">Try the quizzes and tasks in this unit.</div></div></div>`;
+  const notes=`<h2 class="bk-h2">My notes</h2><div class="bk-lines"></div>`;
+  const all=pages.length%2?[...pages,notes]:pages;
+  const body=all.map((h,i)=>`<div class="bk-page" data-density="soft"><div class="bk-in" style="${bkInStyle(W)}">${h}</div><span class="bk-pn">${i+1}</span></div>`).join("");
+  stage.innerHTML=`<div class="bk-book" id="bkBook" style="width:${two?W*2:W}px;height:${H}px">${cover}${body}${back}</div>`;
+  if(BK.pf){try{BK.pf.destroy()}catch(e){}}
+  let start=0;try{start=+localStorage.getItem("llc_bk_"+m.id)||0}catch(e){}
+  BK.pf=new St.PageFlip($("bkBook"),{width:W,height:H,size:"fixed",showCover:true,usePortrait:!two,autoSize:true,maxShadowOpacity:.45,mobileScrollSupport:false,flippingTime:700,swipeDistance:25,clickEventForward:true,useMouseEvents:true,showPageCorners:true,startPage:Math.min(start,all.length),drawShadow:true});
+  BK.pf.loadFromHTML(document.querySelectorAll("#bkBook .bk-page"));
+  /* on a phone one page fills the screen: let go past the middle and the page turns (the library waits for the far edge) */
+  const fc=BK.pf.flipController||BK.pf.getFlipController?.();if(fc&&fc.stopMove&&!fc.__half){const sm=fc.stopMove.bind(fc);fc.__half=1;fc.stopMove=function(){try{if(this.calc&&BK.pf.getOrientation()==="portrait"){const t=this.calc.getPosition(),e=this.getBoundsRect(),y=this.calc.getCorner()==="bottom"?e.height:0;return t.x<=e.pageWidth*.55?this.animateFlippingTo(t,{x:-e.pageWidth,y},true):this.animateFlippingTo(t,{x:e.pageWidth,y},false)}}catch(err){}return sm()}}
+  BK.n=BK.pf.getPageCount();BK.id=m.id;BK.unit=m.unit;
+  const upd=BK.upd=()=>{BK.page=BK.pf.getCurrentPageIndex();const last=BK.n-2,p=Math.min(BK.page,last),inp=$("bkPg"),of=$("bkOf");
+   if(inp){if(document.activeElement!==inp)inp.value=BK.page===0?"":p;inp.placeholder=BK.page===0?"Cover":"";}if(of)of.textContent=`/ ${last}`;try{localStorage.setItem("llc_bk_"+BK.id,BK.page)}catch(e){}};
+  BK.pf.on("flip",()=>{upd();if(RA.on&&BK.reading)setTimeout(bkSpeak,500)});
+  BK.pf.on("changeState",e=>{if((e.data==="flipping"||e.data==="user_fold")&&!BK.snd){BK.snd=true;paperSound()}if(e.data==="read")BK.snd=false});
+  upd();if(!two&&!document.fullscreenElement){const w=$("bkWrap");if(w)window.scrollTo({top:w.getBoundingClientRect().top+window.scrollY-78,behavior:"smooth"})}}
+ catch(e){console.error(e);const l=$("bkLoad");if(l)l.textContent=e.message||"This book could not be opened."}}
+FORM.bkPg=(f,d)=>{$("bkPg")?.blur();bkGoTo(d.get("p"));setTimeout(()=>BK.upd&&BK.upd(),50)};
+Object.assign(ACT,{bkTo(el,e){e?.preventDefault?.();bkGoTo(el.dataset.p)},bkContents(){bkGoTo(1)}});
+document.addEventListener("focusin",e=>{if(e.target.id==="bkPg")e.target.select()});
+const _raRate20=CHG.raRate,_raVoice20=CHG.raVoice;
+CHG.raRate=el=>{if($("bkBook")){RA.rate=+el.value||1;if(RA.on&&BK.reading)bkSpeak()}else _raRate20?.(el)};
+CHG.raVoice=el=>{if($("bkBook")){RA.voice=el.value;if(RA.on&&BK.reading)bkSpeak()}else _raVoice20?.(el)};
+function paperSound(){if(!BK.sound)return;try{const C=BK.ctx||(BK.ctx=new(window.AudioContext||window.webkitAudioContext)());if(C.state==="suspended")C.resume();
+ const d=.42,n=Math.floor(C.sampleRate*d),buf=C.createBuffer(1,n,C.sampleRate),ch=buf.getChannelData(0);let crack=0;
+ for(let i=0;i<n;i++){const t=i/n,env=Math.pow(Math.sin(Math.PI*Math.min(1,t*1.1)),1.4);if(Math.random()<.0009)crack=1;crack*=.96;ch[i]=(Math.random()*2-1)*(env*(.45+.55*(1-t))*.7+crack*.5)}
+ const src=C.createBufferSource();src.buffer=buf;const bp=C.createBiquadFilter();bp.type="bandpass";bp.Q.value=.8;bp.frequency.setValueAtTime(3200,C.currentTime);bp.frequency.exponentialRampToValueAtTime(1100,C.currentTime+d);
+ const hp=C.createBiquadFilter();hp.type="highpass";hp.frequency.value=500;const g=C.createGain();g.gain.value=.55;src.connect(bp);bp.connect(hp);hp.connect(g);g.connect(C.destination);src.start()}catch(e){}}
+function bkVisibleText(){const pages=[...document.querySelectorAll("#bkBook .bk-page")],i=BK.pf?.getCurrentPageIndex()||0,two=BK.pf?.getOrientation()==="landscape";
+ const idx=two&&i>0?[i,i+1]:[i];return idx.map(k=>pages[k]?.querySelector(".bk-in")?.innerText||"").join(" ").replace(/\s+/g," ").trim()}
+function bkSpeak(){if(!RA.on||!$("bkBook"))return;speechSynthesis.cancel();const t=bkVisibleText();
+ if(!t){if(BK.pf&&BK.page<BK.n-1){BK.pf.flipNext();return}RA.on=false;BK.reading=false;return bkRaBtn()}
+ const u=new SpeechSynthesisUtterance(t);u.rate=RA.rate;u.lang="en-IN";const v=raVoice();if(v)u.voice=v;
+ u.onend=()=>{if(!RA.on)return;if(BK.pf&&BK.pf.getCurrentPageIndex()<BK.n-1)BK.pf.flipNext();else{RA.on=false;BK.reading=false;bkRaBtn()}};speechSynthesis.speak(u)}
+function bkRaBtn(){const b=$("bkRa");if(b){b.classList.toggle("on",RA.on);b.innerHTML=RA.on?`${ti("stop",16)}<span>Stop</span>`:`${ti("ra",16)}<span>Read aloud</span>`}}
+Object.assign(ACT,{
+ bkRead(){if(!raOK())return;RA.on=!RA.on;BK.reading=RA.on;bkRaBtn();if(RA.on)bkSpeak();else{try{speechSynthesis.cancel()}catch(e){}}},
+ bkGo(el){if(!BK.pf)return;+el.dataset.d>0?BK.pf.flipNext():BK.pf.flipPrev()},
+ bkSound(el){BK.sound=!BK.sound;try{localStorage.setItem("llc_bk_sound",BK.sound?"1":"0")}catch(e){}el.innerHTML=ti(BK.sound?"sound":"mute",16);if(BK.sound)paperSound()},
+ bkFull(){const w=$("bkWrap");if(!w?.requestFullscreen)return toast("Full screen is not available on this device.");w.requestFullscreen().catch(()=>toast("Full screen is not available here."))}});
+document.addEventListener("keydown",e=>{if(!$("bkBook")||!BK.pf||/input|textarea|select/i.test(e.target.tagName))return;if(e.key==="ArrowRight")BK.pf.flipNext();if(e.key==="ArrowLeft")BK.pf.flipPrev()});
+document.addEventListener("fullscreenchange",()=>{const st=$("bkStage");if(st&&BK.id){const m=(TM.st?.media||[]).find(x=>x.id===BK.id);if(m)setTimeout(()=>bookStart(m),250)}});
+const _render20=render;render=async function(){const r=await _render20();if(BK.pf&&!$("bkBook")){try{BK.pf.destroy()}catch(e){}BK.pf=null;if(BK.reading){RA.on=false;BK.reading=false;try{speechSynthesis.cancel()}catch(e){}}}return r};
+
+/* ---------- a word: meaning, pronunciation, how to use it ---------- */
+function vwFind(id){return (TM.st?.vocab||[]).find(v=>v.id===id)||(TM.vadmin||[]).find(v=>v.id===id)}
+function vwSheet(v){document.querySelector(".vw-sheet")?.remove();const d=document.createElement("div");d.className="vw-sheet";
+ d.innerHTML=`<div class="vw-card" role="dialog" aria-modal="true" aria-label="${esc(v.word)}"><button type="button" class="vw-x" data-act="vwclose" aria-label="Close">×</button>
+  <div class="vw-top"><h3>${esc(v.word)}</h3>${v.pos?`<span class="vw-pos">${esc(v.pos)}</span>`:""}</div>
+  <div class="vw-say">${v.ipa?`<span class="vw-ipa">${esc(v.ipa)}</span>`:""}<button type="button" class="primary vw-play" data-act="vwplay" data-id="${v.id}">${ti("speak",16)} ${v.audio_path?"Hear your teacher":"Hear it"}</button></div>
+  <dl><dt>Meaning</dt><dd>${esc(v.meaning||"")}</dd>${v.example?`<dt>Example</dt><dd><i>${esc(v.example)}</i> <button type="button" class="linklike" data-act="vwex" data-id="${v.id}">${ti("speak",14)} Listen</button></dd>`:""}${v.usage?`<dt>How to use it</dt><dd>${esc(v.usage)}</dd>`:""}</dl></div>`;
+ d.addEventListener("click",e=>{if(e.target===d)d.remove()});document.body.appendChild(d);d.querySelector(".vw-play")?.focus()}
+async function vwPlay(v,text){
+ if(!text&&v.audio_path){try{const s=await db.storage.from("materials").createSignedUrl(v.audio_path,3600);if(s.data?.signedUrl){const a=new Audio(s.data.signedUrl);await a.play();return}}catch(e){console.warn(e)}}
+ if(!raOK())return toast("This device cannot speak the word.");speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text||String(v.word).replace(/\s*\(.*\)/,""));u.lang="en-IN";u.rate=text?.95:.8;const vo=raVoice();if(vo)u.voice=vo;speechSynthesis.speak(u)}
+Object.assign(ACT,{
+ vw(el,e){e?.preventDefault?.();e?.stopPropagation?.();const v=vwFind(el.dataset.id);if(v)vwSheet(v)},
+ vwclose(){document.querySelector(".vw-sheet")?.remove()},
+ vwplay(el){const v=vwFind(el.dataset.id);if(v)vwPlay(v)},
+ vwex(el){const v=vwFind(el.dataset.id);if(v)vwPlay(v,v.example)}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")document.querySelector(".vw-sheet")?.remove()});
+
+/* ---------- Words tab: word bank and flashcards ---------- */
+async function tamilVocab(){
+ const r=R(),st=await tmLoad(),V=st.vocab||[];const units=[...new Set(V.map(v=>v.unit))];
+ if(!V.length)return '<div class="head"><h1>Words</h1></div><div class="empty">No words yet.</div>';
+ const un=r.unit||units[0],L=V.filter(v=>v.unit===un),q=(r.q||"").toLowerCase();
+ const quizzes=tmItems(st).filter(i=>i.unit===un&&i.a&&i.level==="Vocabulary");
+ if(r.view==="cards"){const i=Math.max(0,Math.min(L.length-1,+r.i||0)),v=L[i];
+  return `<button type="button" class="tmd-back" data-act="tvback">${ti("left",16)} Word bank</button><div class="head"><div class="eyebrow">FLASHCARDS · ${i+1} OF ${L.length}</div><h1>${esc(un.split(":")[0])} words</h1></div>
+   <div class="fc ${r.flip?"flip":""}" data-act="tvflip" role="button" tabindex="0" aria-label="Flip the card"><div class="fc-in"><div class="fc-f"><b>${esc(v.word)}</b>${v.ipa?`<span class="vw-ipa">${esc(v.ipa)}</span>`:""}<small>Tap to see the meaning</small></div>
+    <div class="fc-b"><b>${esc(v.word)}</b><p>${esc(v.meaning)}</p>${v.example?`<p><i>${esc(v.example)}</i></p>`:""}</div></div></div>
+   <div class="fc-actions"><button type="button" class="outline" data-act="tvcard" data-i="${i-1}" ${i?"":"disabled"} aria-label="Previous">${ti("left",16)}</button><button type="button" class="soft" data-act="vwplay" data-id="${v.id}">${ti("speak",16)} Hear it</button><button type="button" class="soft" data-act="vw" data-id="${v.id}">More</button><button type="button" class="outline" data-act="tvcard" data-i="${i+1}" ${i<L.length-1?"":"disabled"} aria-label="Next">${ti("right",16)}</button></div>`}
+ const shown=L.filter(v=>!q||`${v.word} ${v.meaning}`.toLowerCase().includes(q));
+ return `<div class="head"><div class="eyebrow">TAMIL GENERAL ENGLISH PORTAL</div><h1>Words</h1><p>Tap a word to see its meaning, hear it, and learn how to use it.</p></div>
+  <div class="tmf-bar">${units.length>1?`<select data-chg="tsel" data-f="unit">${units.map(u=>`<option ${u===un?"selected":""}>${esc(u)}</option>`).join("")}</select>`:`<span class="tmf on">${esc(un)}</span>`}
+   <button type="button" class="primary" data-act="tvcard" data-i="0">${ti("cards",16)} Flashcards</button>${quizzes.map(a=>`<button type="button" class="soft" data-act="tstart2" data-t="tquiz" data-id="${a.id}">${ti("quiz",16)} ${esc(a.title)}</button>`).join("")}</div>
+  <form data-form="tvsearch" class="tms-search" role="search">${ti("search",18)}<input type="search" name="q" value="${esc(r.q||"")}" placeholder="Find a word" aria-label="Find a word"><button class="primary">Find</button></form>
+  <div class="vw-grid">${shown.map(v=>`<button type="button" class="vw-tile" data-act="vw" data-id="${v.id}"><b>${esc(v.word)}</b>${v.ipa?`<span>${esc(v.ipa)}</span>`:""}<small>${esc(v.meaning)}</small>${v.audio_path?`<i title="Your teacher's voice">${ti("mic",14)}</i>`:""}</button>`).join("")||'<div class="empty">No word matches.</div>'}</div>`}
+Object.assign(ACT,{tvcard(el){setR({...R(),view:"cards",i:+el.dataset.i,flip:0})},tvflip(){setR({...R(),flip:R().flip?0:1})},tvback(){setR({unit:R().unit})}});
+FORM.tvsearch=(f,d)=>setR({...R(),q:String(d.get("q")||"").trim()});
+document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.classList?.contains("fc")){e.preventDefault();ACT.tvflip()}});
+TAB.tvocab=tmWrap(tamilVocab);
+
+/* ---------- K6: write in the correct format ---------- */
+const FMT={
+ notice:{label:"Notice",fields:[["org","Name of the organisation"],["date","Date","date"],["heading","Heading (what the notice is about)"],["body","The notice: what, when, where, who, how to register","area"],["name","Name of the issuing authority"],["desig","Designation"]],
+  view:v=>`<div class="fd fd-notice"><div class="fd-c fd-org">${v.org||"NAME OF THE ORGANISATION"}</div><div class="fd-c fd-box">NOTICE</div><div class="fd-r">${v.date||"Date"}</div><div class="fd-c fd-u">${v.heading||"HEADING"}</div><div class="fd-body">${v.body||"Body of the notice"}</div><div class="fd-sign">${v.name||"Name"}<br>${v.desig||"Designation"}</div></div>`},
+ memo:{label:"Memo",fields:[["org","Name of the organisation"],["to","To"],["from","From"],["date","Date","date"],["subject","Subject"],["body","Message: the task, what it must contain, the deadline","area"],["initials","Initials / name of the sender"]],
+  view:v=>`<div class="fd fd-memo"><div class="fd-c fd-org">${v.org||"NAME OF THE ORGANISATION"}</div><div class="fd-c fd-box">MEMORANDUM</div><table class="fd-t"><tr><th>To</th><td>${v.to||""}</td></tr><tr><th>From</th><td>${v.from||""}</td></tr><tr><th>Date</th><td>${v.date||""}</td></tr><tr><th>Subject</th><td>${v.subject||""}</td></tr></table><hr><div class="fd-body">${v.body||"Message"}</div><div class="fd-sign">${v.initials||"Initials"}</div></div>`},
+ email:{label:"Email",fields:[["to","To (email address)"],["cc","Cc (optional)"],["subject","Subject line"],["salutation","Salutation, e.g. Dear Sir/Madam,"],["body","Message: purpose first, then details, then the request","area"],["closing","Closing, e.g. Yours sincerely,"],["name","Your name"],["desig","Designation / class"],["attach","Attachment (file name, optional)"]],
+  view:v=>`<div class="fd fd-email"><div class="fd-mail"><div><span>To</span>${v.to||""}</div>${v.cc?`<div><span>Cc</span>${v.cc}</div>`:""}<div><span>Subject</span><b>${v.subject||""}</b></div>${v.attach?`<div><span>Attached</span>📎 ${v.attach}</div>`:""}</div><div class="fd-body">${v.salutation||"Salutation,"}\n\n${v.body||"Message"}\n\n${v.closing||"Closing,"}\n${v.name||"Name"}\n${v.desig||""}</div></div>`},
+ letter:{label:"Letter",fields:[["from","Your address","area"],["date","Date","date"],["to","To: name, designation, organisation, address","area"],["subject","Subject"],["salutation","Salutation, e.g. Dear Sir/Madam,"],["body","Body: opening, main paragraph(s), closing paragraph","area"],["closing","Complimentary close, e.g. Yours faithfully,"],["name","Your name"],["encl","Enclosure (optional)"]],
+  view:v=>`<div class="fd fd-letter"><div class="fd-r fd-pre">${v.from||"Your address"}</div><div class="fd-r">${v.date||"Date"}</div><div class="fd-pre">${v.to||"To,\nName, designation\nOrganisation\nAddress"}</div><div class="fd-sub"><b>Subject:</b> ${v.subject||""}</div><div class="fd-body">${v.salutation||"Dear Sir/Madam,"}\n\n${v.body||"Body of the letter"}</div><div class="fd-sign fd-l">${v.closing||"Yours faithfully,"}<br><br>${v.name||"Name"}</div>${v.encl?`<div class="fd-small">Encl.: ${v.encl}</div>`:""}</div>`},
+ resume:{label:"Resume",fields:[["name","Full name"],["contact","Phone · Email · Place"],["objective","Career objective (2 lines)","area"],["education","Education: one per line (course, college, year, result)","area"],["skills","Skills: one per line","area"],["experience","Experience / internships: one per line","area"],["projects","Projects: one per line","area"],["achievements","Achievements: one per line","area"],["languages","Languages known"]],
+  view:v=>{const L=(t,x)=>x?`<h4>${t}</h4><ul>${x.split("\n").filter(s=>s.trim()).map(s=>`<li>${s}</li>`).join("")}</ul>`:"";return `<div class="fd fd-resume"><div class="fd-name">${v.name||"YOUR NAME"}</div><div class="fd-c fd-small">${v.contact||"Phone · Email · Place"}</div><hr>${v.objective?`<h4>Career objective</h4><div>${v.objective}</div>`:""}${L("Education",v.education)}${L("Skills",v.skills)}${L("Experience and internships",v.experience)}${L("Projects",v.projects)}${L("Achievements",v.achievements)}${v.languages?`<h4>Languages known</h4><div>${v.languages}</div>`:""}</div>`}},
+ report:{label:"Report",fields:[["title","Title of the report"],["by","Prepared by (name, designation)"],["date","Date","date"],["intro","Introduction: purpose, date, venue, resource person","area"],["activities","Activities: what happened","area"],["findings","Findings / participant feedback","area"],["conclusion","Conclusion: outcomes","area"],["recs","Recommendations","area"]],
+  view:v=>`<div class="fd fd-report"><div class="fd-c fd-u">${v.title||"TITLE OF THE REPORT"}</div><div class="fd-small fd-c">${v.by||"Prepared by"} · ${v.date||"Date"}</div>${[["Introduction",v.intro],["Activities",v.activities],["Findings",v.findings],["Conclusion",v.conclusion],["Recommendations",v.recs]].map(([h,x])=>`<h4>${h}</h4><div class="fd-body">${x||""}</div>`).join("")}</div>`}};
+const fmtEsc=v=>Object.fromEntries(Object.entries(v||{}).map(([k,x])=>[k,esc(String(x||""))]));
+const fmtDate=s=>{if(!/^\d{4}-\d\d-\d\d$/.test(s||""))return s;const d=new Date(s+"T00:00");return d.toLocaleDateString("en-IN",{day:"numeric",month:"long",year:"numeric"})};
+function fmtView(type,v){const F=FMT[type];if(!F)return "";const e=fmtEsc(v);if(e.date)e.date=fmtDate(v.date);return F.view(e)}
+function fmtEditor(i,q,ans,locked){const F=FMT[q.format];if(!F)return "";const v=ans||{};
+ return `<div class="fmt" data-fmt="${q.format}" data-i="${i}"><div class="fmt-p"><div class="fmt-tag">${ti("doc",14)} ${F.label} format</div>${q.prompt?`<p class="fmt-q">${esc(q.prompt)}</p>`:""}</div>
+  <div class="fmt-g"><div class="fmt-form">${F.fields.map(([k,l,t])=>`<label>${esc(l)}${t==="area"?`<textarea data-fk="${k}" rows="${k==="body"?7:3}" ${locked?"readonly":""}>${esc(v[k]||"")}</textarea>`:`<input data-fk="${k}" type="${t==="date"?"date":"text"}" value="${esc(v[k]||"")}" ${locked?"readonly":""}>`}</label>`).join("")}</div>
+  <div class="fmt-pv"><div class="fmt-pvh">${ti("eye",14)} How it looks</div><div class="fmt-paper" data-pv="${i}">${fmtView(q.format,v)}</div></div></div></div>`}
+document.addEventListener("input",e=>{const f=e.target.closest?.(".fmt");if(!f)return;const v={};f.querySelectorAll("[data-fk]").forEach(x=>v[x.dataset.fk]=x.value);const p=f.querySelector(".fmt-paper");if(p)p.innerHTML=fmtView(f.dataset.fmt,v)});
+
+/* ---------- task page: written answers, checklist, or a format ---------- */
+async function tamilTasks(){
+ const r=R();if(r.view!=="task")return tmResults2(["task"],"Writing tasks");
+ const st=await tmLoad(),k=(st.tasks||[]).find(x=>x.id===r.id);if(!k)return '<div class="card">This task is no longer available.</div>';
+ const resp=k.response||{},s=tmTaskState(k),ans=Array.isArray(resp.answers)?resp.answers:[],locked=s==="reviewed",kind=k.kind;
+ const lv=k.level&&LV[k.level]?LV[k.level][1]:k.level||"Task";
+ const fb=locked?`<div class="tmk-fb"><div class="tmk-fbh">${ti("pencil",18)} Feedback from your professor${resp.score!=null?`<span class="tmk-score">${resp.score}/10</span>`:""}</div><p>${esc(resp.feedback||"Reviewed.")}</p><small>${tmDate(resp.reviewed_at)}</small></div>`:"";
+ const guide=(k.guide||[]).map(g=>`<details class="tmk-guide" ${(k.guide||[]).length<3?"open":""}><summary>${esc(g.h||"")}</summary><ul>${(g.items||[]).map(x=>`<li>${esc(x)}</li>`).join("")}</ul></details>`).join("");
+ const CH=["Yes","To some extent","Not yet"];
+ const boxes=kind==="format"?(k.questions||[]).map((q,i)=>fmtEditor(i,typeof q==="string"?{format:q}:q,ans[i],locked)).join("")
+  :kind==="checklist"?`<div class="tmk-chk">${(k.questions||[]).map((q,i)=>`<fieldset class="tmk-ci"><legend><span class="tmk-n">${i+1}</span>${esc(q)}</legend><div class="tmk-pills">${CH.map(c=>`<label><input type="radio" name="c${i}" value="${c}" ${ans[i]===c?"checked":""} ${locked?"disabled":""}><span>${c}</span></label>`).join("")}</div></fieldset>`).join("")}</div>`
+  :(k.questions||[]).map((q,i)=>`<div class="tmk-q"><label for="tk${i}"><span class="tmk-n">${i+1}</span>${esc(q)}</label><textarea id="tk${i}" data-tk="${i}" rows="${/resume|report|letter|email|notice|memo|document/i.test(q)?7:4}" ${locked?"readonly":""} placeholder="Type your answer here">${esc(ans[i]||"")}</textarea></div>`).join("");
+ const statusLine=s==="reviewed"?"Reviewed by your professor.":s==="submitted"?`Submitted on ${tmDate(resp.submitted_at)}. You can change it until your professor reviews it.`:s==="draft"?"Draft saved. Your professor sees it after you submit.":"Saved as a draft while you type.";
+ TK.dirty=false;
+ return `<button type="button" class="tmd-back" data-act="tgo" data-k="${k.unit?"tunits":"ttasks"}">${ti("left",16)} Back</button>
+  <div class="tmd-head"><span class="tmc-ic c6">${ti(kind==="checklist"?"check":"pencil",18)}</span><div><h1>${esc(k.title)}</h1><p class="muted">${[k.unit&&k.unit.split(":")[0],lv,k.mode,k.minutes&&`${k.minutes} min`].filter(Boolean).map(esc).join(" · ")}</p></div></div>
+  ${fb}${k.intro?`<p class="tmk-intro">${esc(k.intro)}</p>`:""}${guide?`<div class="tmk-guides">${guide}</div>`:""}
+  <form id="taskForm" class="card tmk-form ${kind==="format"?"is-fmt":""}" data-id="${k.id}" data-kind="${kind}">${boxes}
+   ${locked?"":`<div class="tmk-actions"><span id="tkSaved" class="muted small" role="status">${statusLine}</span><button type="button" class="outline" data-act="tksave">Save draft</button><button type="button" class="primary" data-act="tksubmit">${s==="submitted"?"Submit again":"Submit"}</button></div>`}</form>`}
+function tkCollect(){const f=$("taskForm");if(!f)return null;const id=f.dataset.id,kind=f.dataset.kind;
+ if(kind==="format")return {id,answers:[...f.querySelectorAll(".fmt")].map(b=>{const v={};b.querySelectorAll("[data-fk]").forEach(x=>v[x.dataset.fk]=x.value);return v})};
+ if(kind==="checklist")return {id,answers:[...f.querySelectorAll("fieldset.tmk-ci")].map((x,i)=>f.querySelector(`input[name="c${i}"]:checked`)?.value||"")};
+ return {id,answers:[...f.querySelectorAll("textarea[data-tk]")].map(t=>t.value)}}
+async function tkSave(submit){const c=tkCollect();if(!c)return;clearTimeout(TK.timer);
+ const filled=c.answers.some(a=>typeof a==="object"?Object.values(a).some(x=>String(x).trim()):String(a).trim());
+ if(submit&&!filled)return toast("Write something before you submit.");
+ const out=$("tkSaved");if(out)out.textContent="Saving…";
+ const r=await db.rpc("tamil_task_save",{p_task:c.id,p_answers:c.answers,p_submit:!!submit});
+ if(r.error){if(out)out.textContent="Not saved. Check your connection.";return toast(v19msg(r.error))}
+ TK.dirty=false;const k=(TM.st?.tasks||[]).find(x=>x.id===c.id);if(k)k.response={...(k.response||{}),...r.data};
+ if(submit){toast("Submitted. Your professor will read it.");render()}else if(out)out.textContent=`Draft saved at ${new Date().toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"})}.`}
+
+/* ---------- staff: review shows formats as documents ---------- */
+async function tmReview(id){
+ const [t,resp,roster]=await Promise.all([ok(db.from("tamil_tasks").select("*").eq("id",id).maybeSingle()),ok(db.from("tamil_responses").select("*").eq("task_id",id)),tmRoster()]);
+ if(!t)return '<div class="card">Task not found.</div>';const P={};roster.forEach(s=>P[s.id]=s);
+ const f=R().rf||"submitted",list=resp.filter(x=>f==="all"||x.status===f).sort((a,b)=>String(b.updated_at).localeCompare(String(a.updated_at)));
+ const crit=(t.guide||[]).find(g=>/teacher looks for|criteria/i.test(g.h||""));
+ const ansView=(q,a)=>t.kind==="format"?`<div class="fmt-paper fmt-paper-rev">${fmtView((typeof q==="string"?q:q.format),a||{})}</div>`:`<div>${a?esc(String(a)).replace(/\n/g,"<br>"):'<span class="muted">No answer</span>'}</div>`;
+ const card=x=>{const s=P[x.student_id]||{full_name:"(removed)",t:{}};const a=Array.isArray(x.answers)?x.answers:[];
+  return `<div class="card stack tmk-rev"><div class="row"><b>${esc(s.full_name||"")} <span class="muted">${esc(s.t.roll_no||"")}</span></b><span class="chip ${x.status==="reviewed"?"c-Completed":""}">${x.status==="reviewed"?"Reviewed":x.status==="submitted"?"Waiting":"Draft"}</span></div>
+   ${(t.questions||[]).map((q,i)=>`<div class="tmk-ans"><div class="muted small">${i+1}. ${esc(typeof q==="string"?q:(q.prompt||FMT[q.format]?.label||""))}</div>${ansView(q,a[i])}</div>`).join("")}
+   ${crit?`<div class="tmk-crit"><b>Check for:</b> ${crit.items.map(esc).join("; ")}</div>`:""}
+   ${x.status==="draft"?'<p class="muted small">Not submitted yet.</p>':`<form data-form="tkreview" class="stack" data-task="${t.id}" data-student="${x.student_id}"><label>Feedback for the student<textarea name="feedback" rows="3">${esc(x.feedback||"")}</textarea></label><div class="row"><label>Score out of 10 (optional)<select name="score"><option value="">No score</option>${Array.from({length:11},(_,n)=>`<option ${x.score===n?"selected":""}>${n}</option>`).join("")}</select></label><button class="primary">${x.status==="reviewed"?"Update feedback":"Send feedback"}</button></div></form>`}</div>`};
+ return `<button type="button" class="tmd-back" data-act="tsec" data-v="tasks">${ti("left",16)} Writing tasks</button>${tmHead(esc(t.unit||"WRITING TASK"),esc(t.title),t.intro?esc(t.intro):"")}
+  <div class="seg" style="margin-bottom:14px">${[["submitted","Waiting"],["reviewed","Reviewed"],["draft","Drafts"],["all","All"]].map(o=>`<button type="button" data-act="tkrf" data-v="${o[0]}" class="${f===o[0]?"on":""}">${o[1]} (${o[0]==="all"?resp.length:resp.filter(x=>x.status===o[0]).length})</button>`).join("")}</div>
+  <div class="stack">${list.map(card).join("")||'<div class="empty">Nothing here.</div>'}</div>`}
+
+/* ---------- staff: words, and recording your own voice ---------- */
+const VREC={mr:null,chunks:[],id:null,stream:null,timer:null};
+async function tmVocabAdmin(){
+ const V=await ok(db.from("tamil_vocab").select("*").order("unit").order("sort").order("word"));TM.vadmin=V;
+ const units=[...new Set(V.map(v=>v.unit))],un=R().vu||units[0]||"",L=V.filter(v=>v.unit===un);
+ const row=v=>`<div class="card tmv-row"><div class="tmv-top"><b>${esc(v.word)}</b><span class="muted">${esc(v.ipa||"")}</span>
+   <span class="tmv-rec">${v.audio_path?`<button type="button" class="soft" data-act="vwplay" data-id="${v.id}">${ti("speak",14)} Play</button><button type="button" class="outline danger" data-act="vdel" data-id="${v.id}">Delete voice</button>`:'<span class="muted small">Device voice</span>'}
+   <button type="button" class="primary vrec" data-act="vrec" data-id="${v.id}">${ti("mic",14)} ${v.audio_path?"Record again":"Record my voice"}</button></span></div>
+  <details><summary>Edit meaning, pronunciation and use</summary><form data-form="vsave" data-id="${v.id}" class="stack"><div class="form-grid"><label>Word<input name="word" value="${esc(v.word)}" required></label><label>Pronunciation (IPA)<input name="ipa" value="${esc(v.ipa||"")}"></label><label>Part of speech<input name="pos" value="${esc(v.pos||"")}"></label></div>
+   <label>Meaning<textarea name="meaning" rows="2">${esc(v.meaning||"")}</textarea></label><label>Example<textarea name="example" rows="2">${esc(v.example||"")}</textarea></label><label>How to use it<textarea name="usage" rows="2">${esc(v.usage||"")}</textarea></label><button class="primary">Save</button></form></details></div>`;
+ return `<div class="notice">Record each word in your own voice. Students then hear <b>your</b> voice when they tap the word in the book, the word bank or the flashcards. Words you have not recorded use the device's voice.</div>
+  ${units.length>1?`<div class="seg" style="margin:12px 0">${units.map(u=>`<button type="button" data-act="vunit" data-v="${esc(u)}" class="${u===un?"on":""}">${esc(u.split(":")[0])}</button>`).join("")}</div>`:""}
+  <p class="muted small">${L.filter(v=>v.audio_path).length} of ${L.length} words recorded in your voice.</p>
+  <div class="stack">${L.map(row).join("")||'<div class="empty">No words yet. Run database/content_unit1_v20.sql.</div>'}</div>`}
+async function vSaveAudio(id,blob){const v=(TM.vadmin||[]).find(x=>x.id===id);const ext=/mp4|aac|m4a/.test(blob.type)?"m4a":/ogg/.test(blob.type)?"ogg":"webm";
+ const path=`${user.id}/vocab/${id}_${Date.now()}.${ext}`;const u=await db.storage.from("materials").upload(path,blob,{contentType:blob.type||"audio/webm"});if(u.error)return toast(u.error.message);
+ const r=await db.from("tamil_vocab").update({audio_path:path,updated_at:new Date().toISOString()}).eq("id",id);if(r.error)return toast(v19msg(r.error));
+ if(v?.audio_path)await db.storage.from("materials").remove([v.audio_path]);toast("Saved. Students will hear your voice.");render()}
+Object.assign(ACT,{
+ vunit(el){setR({...R(),vu:el.dataset.v})},
+ async vrec(el){if(VREC.mr){clearTimeout(VREC.timer);VREC.mr.stop();return}
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return toast("This browser cannot record. Try Chrome on your phone or computer.");
+  try{VREC.stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){return toast("Allow the microphone to record your voice.")}
+  const mime=["audio/webm;codecs=opus","audio/mp4","audio/webm","audio/ogg"].find(t=>MediaRecorder.isTypeSupported?.(t))||"";
+  VREC.mr=new MediaRecorder(VREC.stream,mime?{mimeType:mime}:undefined);VREC.chunks=[];VREC.id=el.dataset.id;
+  VREC.mr.ondataavailable=e=>{if(e.data.size)VREC.chunks.push(e.data)};
+  VREC.mr.onstop=async()=>{VREC.stream.getTracks().forEach(t=>t.stop());const type=VREC.mr.mimeType||"audio/webm";const blob=new Blob(VREC.chunks,{type});VREC.mr=null;
+   document.querySelectorAll(".vrec.rec").forEach(b=>b.classList.remove("rec"));if(blob.size<800)return toast("Nothing was recorded. Try again.");await vSaveAudio(VREC.id,blob)};
+  VREC.mr.start();el.classList.add("rec");el.innerHTML=`${ti("stop",14)} Stop`;VREC.timer=setTimeout(()=>VREC.mr&&VREC.mr.stop(),8000);toast("Recording… say the word clearly. It stops by itself after 8 seconds.")},
+ async vdel(el){if(!confirm("Delete your recording of this word?"))return;const v=(TM.vadmin||[]).find(x=>x.id===el.dataset.id);
+  const r=await db.from("tamil_vocab").update({audio_path:null}).eq("id",el.dataset.id);if(r.error)return toast(v19msg(r.error));if(v?.audio_path)await db.storage.from("materials").remove([v.audio_path]);toast("Deleted.");render()}});
+FORM.vsave=async(f,d)=>{const o={};["word","ipa","pos","meaning","example","usage"].forEach(k=>o[k]=String(d.get(k)||"").trim()||null);o.updated_at=new Date().toISOString();
+ const r=await db.from("tamil_vocab").update(o).eq("id",f.dataset.id);if(r.error)return toast(v19msg(r.error));toast("Saved.");render()};
+
+/* ---------- staff: Tamil portal sections ---------- */
+async function tamilAdmin(){
+ const r=R(),sec=r.ts||"students";
+ if(r.view==="mview"){const m=await ok(db.from("tamil_media").select("*").eq("id",r.id).maybeSingle());if(!m)return '<div class="card">Not found.</div>';
+  TM.st=TM.st||{media:[m],vocab:[]};if(!TM.st.vocab?.length){TM.st.vocab=await ok(db.from("tamil_vocab").select("*"))}
+  return `<div class="notice">Preview: this is what Tamil students see.</div>`+await tmDetail(m,TM.st)}
+ if(r.view==="treview")return tmReview(r.id);
+ const seg=`<div class="seg tm-adseg" style="margin-bottom:16px">${[["students","Students"],["media","Books & videos"],["tests","Quizzes & tests"],["tasks","Writing tasks"],["vocab","Words & voice"],["results","Results"]].map(x=>`<button type="button" data-act="tsec" data-v="${x[0]}" class="${sec===x[0]?"on":""}">${x[1]}</button>`).join("")}</div>`;
+ let body;try{body=sec==="media"?await tmMediaAdmin():sec==="tests"?await tmTestsAdmin():sec==="tasks"?await tmTasksAdmin():sec==="vocab"?await tmVocabAdmin():sec==="results"?await tmResults():await tmStudents()}catch(e){body=`<div class="notice">${esc(v19msg(e))}</div>`}
+ return tmHead("TAMIL GENERAL ENGLISH PORTAL","Tamil portal","For Tamil Department students: units, books, quizzes, writing tasks and words. Nothing here is part of the research.")+seg+body}
 
 (async function init(){
  if(!db){$("app").innerHTML='<div class="notice">Could not load the Supabase library. Check your internet connection.</div>';return}
