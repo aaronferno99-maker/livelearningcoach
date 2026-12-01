@@ -2981,6 +2981,7 @@ TI.sound='<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7"/>';
 TI.mute='<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l4 6M21 9l-4 6"/>';
 TI.mic='<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/>';
 TI.ra='<path d="M4 14v-2a8 8 0 0116 0v2"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/>';
+TI.toc='<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>';
 TI.eye='<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
 if(!LEVELS.some(l=>l[0]==="K6")){LEVELS.splice(LEVELS.findIndex(l=>l[0]==="K5")+1,0,["K6","K6 Creating","Create your own workplace documents in the correct format.","pencil"]);LV.K6=LEVELS.find(l=>l[0]==="K6")}
 const TT6={flipbook:"c1",video:"c2",assessment:"c3",quiz:"c4",task:"c6"};
@@ -3082,50 +3083,92 @@ try{BK.sound=localStorage.getItem("llc_bk_sound")!=="0"}catch(e){}
 const bookShell=()=>`<div class="bk-wrap" id="bkWrap"><div class="bk-tools">
   ${raOK()?`<button type="button" class="bk-btn bk-ra" id="bkRa" data-act="bkRead">${ti("ra",16)}<span>Read aloud</span></button><select data-chg="raRate" aria-label="Reading speed"><option value="0.8" ${RA.rate<1?"selected":""}>Slow</option><option value="1" ${RA.rate==1?"selected":""}>Normal</option><option value="1.2" ${RA.rate>1?"selected":""}>Fast</option></select><select data-chg="raVoice" aria-label="Voice"><option value="female" ${RA.voice==="female"?"selected":""}>Female</option><option value="male" ${RA.voice==="male"?"selected":""}>Male</option></select>`:""}
   <button type="button" class="bk-btn" data-act="bkSound" id="bkSnd" aria-label="Page sound">${ti(BK.sound?"sound":"mute",16)}</button>
-  <span class="bk-nav"><button type="button" class="bk-btn" data-act="bkGo" data-d="-1" aria-label="Previous page">${ti("left",16)}</button><span id="bkNum" class="bk-num">…</span><button type="button" class="bk-btn" data-act="bkGo" data-d="1" aria-label="Next page">${ti("right",16)}</button></span>
+  <span class="bk-nav"><button type="button" class="bk-btn" data-act="bkGo" data-d="-1" aria-label="Previous page">${ti("left",16)}</button>
+   <form class="bk-pg" data-form="bkPg" novalidate><label for="bkPg" class="sr-only">Go to page</label><input id="bkPg" name="p" type="number" inputmode="numeric" min="1" placeholder="…" aria-label="Page number"><span id="bkOf">/ …</span></form>
+   <button type="button" class="bk-btn" data-act="bkGo" data-d="1" aria-label="Next page">${ti("right",16)}</button></span>
+  <button type="button" class="bk-btn" data-act="bkContents" aria-label="Contents" title="Contents">${ti("toc",16)}</button>
   <button type="button" class="bk-btn" data-act="bkFull" aria-label="Full screen">${ti("full",16)}</button></div>
  <div class="bk-stage" id="bkStage"><div class="bk-load" id="bkLoad">Opening the book…</div></div>
- <p class="bk-hint muted small">Drag a page corner, swipe, or use the arrows to turn pages. Tap an <span class="vw-demo">underlined word</span> to see its meaning and hear it.</p></div>`;
+ <p class="bk-hint muted small">Type a page number, open the contents, drag a page corner or swipe. Tap an <span class="vw-demo">underlined word</span> to hear it and see its meaning.</p></div>`;
 function loadPageFlip(){if(window.St&&window.St.PageFlip)return Promise.resolve(window.St);
  return new Promise((res,rej)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js";s.onload=()=>res(window.St);s.onerror=()=>rej(new Error("The book could not load. Check your internet connection."));document.head.appendChild(s)})}
 function vocabFor(unit){return (TM.st?.vocab||[]).filter(v=>!unit||v.unit===unit)}
 function vocabRegex(list){const alts=[];list.forEach(v=>{String(v.word).split(/\s*[()\/]\s*/).map(x=>x.trim()).filter(x=>x.length>2).forEach(x=>alts.push([x,v.id]))});
  alts.sort((a,b)=>b[0].length-a[0].length);return {alts,re:alts.length?new RegExp("\\b("+alts.map(a=>a[0].replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|")+")(s|es)?\\b","i"):null}}
 function bkBlock(b,base,H,vmap){
+ const hid=b.hid!=null?` data-hid="${b.hid}"`:"";
  switch(b.t){
-  case "h1":return `<h1 class="bk-h1">${esc(b.x)}</h1>`;
-  case "h2":return `<h2 class="bk-h2">${esc(b.x)}</h2>`;
-  case "h3":return `<h3 class="bk-h3">${esc(b.x)}</h3>`;
-  case "say":return `<p class="bk-say"><b class="bk-who bk-${b.who==="Manager"?"m":"s"}">${esc(b.who)}</b> ${esc(b.x)}</p>`;
-  case "img":return `<figure class="bk-fig"><img src="${base}${b.src}" width="${b.w}" height="${b.h}" alt="${esc(b.cap||"")}" style="max-height:${Math.round(H*.36)}px">${b.cap?`<figcaption>${esc(b.cap)}</figcaption>`:""}</figure>`;
-  case "ul":case "ol":return `<${b.t} class="bk-list">${b.items.map(i=>`<li>${i}</li>`).join("")}</${b.t}>`;
+  case "h1":return `<h1 class="bk-h1"${hid}>${esc(b.x)}</h1>`;
+  case "h2":return `<h2 class="bk-h2"${hid}>${esc(b.x)}</h2>`;
+  case "h3":return `<h3 class="bk-h3"${hid}>${esc(b.x)}</h3>`;
+  case "say":return b.cont?`<p class="bk-say bk-cont">${esc(b.x)}</p>`:`<p class="bk-say"><b class="bk-who bk-${b.who==="Manager"?"m":"s"}">${esc(b.who)}</b> ${esc(b.x)}</p>`;
+  case "img":{const mw=(BK.W||400)-2*bkPad(BK.W||400),k=Math.min(mw/b.w,H*.34/b.h,1),iw=Math.floor(b.w*k),ih=Math.floor(b.h*k); /* exact size, so the page is measured right before the picture loads */
+   return `<figure class="bk-fig"><img src="${base}${b.src}" width="${iw}" height="${ih}" alt="${esc(b.cap||"")}" style="width:${iw}px;height:${ih}px;max-width:100%">${b.cap?`<figcaption>${esc(b.cap)}</figcaption>`:""}</figure>`}
+  case "ul":case "ol":return `<${b.t} class="bk-list"${b.t==="ol"&&b.start>1?` start="${b.start}"`:""}>${b.items.map(i=>`<li>${i}</li>`).join("")}</${b.t}>`;
   case "table":{const tick=b.head.map((h,i)=>i>0&&b.rows.every(r=>String(r[i]||"").trim().length<=2));
    return `<table class="bk-tab"><thead><tr>${b.head.map((h,i)=>`<th${tick[i]?' class="bk-tick"':""}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${b.rows.map(r=>`<tr>${r.map((c,i)=>`<td${tick[i]?' class="bk-tick"':""}>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`}
-  case "vocab":{const v=vmap[String(b.w).toLowerCase()];return `<div class="bk-voc">${v?`<button type="button" class="vw vw-head" data-act="vw" data-id="${v.id}">${esc(b.w)}</button>`:`<b>${esc(b.w)}</b>`}${v&&v.ipa?`<span class="bk-ipa">${esc(v.ipa)}</span>`:""}<span>${esc(b.m)}</span><i>${esc(b.e)}</i></div>`}
-  default:return `<p>${b.h||esc(b.x||"")}</p>`}}
-function bkPaginate(book,W,H,base,unit){
+  case "vocab":{const v=vmap[String(b.w).toLowerCase()];return `<div class="bk-voc">${v?`<button type="button" class="vw vw-head" data-act="vw" data-id="${v.id}">${esc(b.w)}</button>`:`<b>${esc(b.w)}</b>`}${v&&v.ipa?` <span class="bk-ipa">${esc(v.ipa)}</span>`:""}<span>${esc(b.m)}</span><i>${esc(b.e)}</i></div>`}
+  default:return `<p${b.cont?' class="bk-cont"':""}>${b.h||esc(b.x||"")}</p>`}}
+/* split inline html (only <b>, <i>) after k words, closing and reopening tags */
+function bkWords(h){const tk=String(h).split(/(<[^>]+>)/).flatMap(p=>p.startsWith("<")?[p]:p.split(/(\s+)/)).filter(x=>x!=="");
+ const n=tk.filter(t=>!t.startsWith("<")&&t.trim()).length;
+ const cut=k=>{let w=0,i=0;const st=[];for(;i<tk.length;i++){const t=tk[i];if(t.startsWith("</"))st.pop();else if(t.startsWith("<"))st.push(t.match(/^<(\w+)/)[1]);else if(t.trim()){if(w===k)break;w++}}
+  const head=tk.slice(0,i).join("").trimEnd()+st.slice().reverse().map(x=>`</${x}>`).join(""),tail=st.map(x=>`<${x}>`).join("")+tk.slice(i).join("").trimStart();return [head,tail]};
+ return {n,cut}}
+function bkSplitter(b){
+ if(b.t==="p"){const w=bkWords(b.h||esc(b.x||""));return w.n>=10?{n:w.n,min:4,make:k=>{const [a,r]=w.cut(k);return [{...b,h:a},{...b,h:r,cont:1}]}}:null}
+ if(b.t==="say"){const w=String(b.x).split(/\s+/);return w.length>=10?{n:w.length,min:4,make:k=>[{...b,x:w.slice(0,k).join(" ")},{...b,x:w.slice(k).join(" "),cont:1}]}:null}
+ if(b.t==="ul"||b.t==="ol"){const n=b.items.length;return n>1?{n,min:1,make:k=>[{...b,items:b.items.slice(0,k)},{...b,items:b.items.slice(k),start:(b.start||1)+k}]}:null}
+ if(b.t==="table"){const n=b.rows.length;return n>1?{n,min:1,make:k=>[{...b,rows:b.rows.slice(0,k)},{...b,rows:b.rows.slice(k)}]}:null}
+ return null}
+const bkPad=W=>Math.round(W*.06);
+const bkInStyle=W=>`--bkf:${bkFont(W)}px;padding:${bkPad(W)}px ${bkPad(W)}px ${Math.round(bkPad(W)*1.55)}px`;
+/* fill each page to the bottom: paragraphs, dialogue, lists and tables continue on the next page */
+function bkPaginate(book,W,H,base,unit){BK.W=W;
  const list=vocabFor(unit),vmap={};list.forEach(v=>vmap[String(v.word).toLowerCase()]=v);
- const pad=Math.round(W*.075),meas=document.createElement("div");meas.className="bk-page";
- meas.style.cssText=`position:absolute;left:-10000px;top:0;width:${W}px;height:${H}px;visibility:hidden;--bkf:${bkFont(W)}px`;
- const inner=document.createElement("div");inner.className="bk-in";inner.style.padding=`${pad}px ${pad}px ${pad*1.4}px`;meas.appendChild(inner);document.body.appendChild(meas);
- const pages=[];let cur=[];const fits=()=>inner.scrollHeight<=inner.clientHeight+1;
- for(const b of book.blocks){const html=bkBlock(b,base,H,vmap);inner.insertAdjacentHTML("beforeend",html);
-  if(!fits()&&cur.length){inner.lastElementChild.remove();let carry=[];
-   while(cur.length&&/^<h[123]/.test(cur[cur.length-1])){carry.unshift(cur.pop());inner.lastElementChild?.remove()}
-   if(cur.length)pages.push(cur.join(""));cur=carry;inner.innerHTML=carry.join("");inner.insertAdjacentHTML("beforeend",html)}
-  cur.push(html)}
- if(cur.length)pages.push(cur.join(""));meas.remove();
- const {re,alts}=vocabRegex(list);
- return {pages:pages.map(h=>re?bkMark(h,re,alts):h),pad}}
-function bkMark(html,re,alts){ /* underline the first use of each word on a page */
- const box=document.createElement("div");box.innerHTML=html;const seen=new Set();
- const walk=n=>{for(const c of [...n.childNodes]){if(c.nodeType===3){let t=c.nodeValue,m,frag=null,last=0,s=t;
+ const meas=document.createElement("div");meas.className="bk-page";meas.style.cssText=`position:absolute;left:-10000px;top:0;width:${W}px;height:${H}px;visibility:hidden`;
+ const inner=document.createElement("div");inner.className="bk-in";inner.style.cssText=bkInStyle(W);meas.appendChild(inner);document.body.appendChild(meas);
+ const {re,alts}=vocabRegex(list);let seen=new Set(); /* words are underlined while the page is measured (a tappable word never breaks across lines) */
+ const R=b=>bkBlock(b,base,H,vmap),isH=h=>/^<h[123]/.test(h);
+ const mk=html=>{if(!re||isH(html))return [html,[]];const s2=new Set(seen),out=bkMark(html,re,alts,s2);return [out,[...s2].filter(x=>!seen.has(x))]};
+ const pages=[];let cur=[];const deferred=[];
+ const fits=()=>inner.scrollHeight<=inner.clientHeight+1;
+ const tryAdd=html=>{const [m,ids]=mk(html);inner.insertAdjacentHTML("beforeend",m);if(fits()){cur.push(m);ids.forEach(x=>seen.add(x));return true}inner.lastElementChild.remove();return false};
+ const force=html=>{const [m,ids]=mk(html);inner.insertAdjacentHTML("beforeend",m);cur.push(m);ids.forEach(x=>seen.add(x))};
+ const hasContent=()=>cur.some(h=>!isH(h));
+ const newPage=()=>{const carry=[];while(cur.length&&isH(cur[cur.length-1]))carry.unshift(cur.pop());
+  if(cur.length)pages.push(cur.join(""));cur=carry;inner.innerHTML=carry.join("");seen=new Set();
+  deferred.splice(0).forEach(b=>{const h=R(b);if(!tryAdd(h))force(h)})};
+ const place=b=>{const html=R(b);if(tryAdd(html))return;
+  const sp=bkSplitter(b);
+  if(sp){let lo=sp.min,hi=sp.n-sp.min,best=0;
+   while(lo<=hi){const mid=(lo+hi)>>1;inner.insertAdjacentHTML("beforeend",mk(R(sp.make(mid)[0]))[0]);const ok=fits();inner.lastElementChild.remove();if(ok){best=mid;lo=mid+1}else hi=mid-1}
+   if(best){const [a,r]=sp.make(best);force(R(a));newPage();return place(r)}}
+  if(hasContent()){newPage();return place(b)}
+  force(html)};
+ let hid=0;const heads=[];
+ for(const b0 of book.blocks){const b={...b0};
+  if(/^h[123]$/.test(b.t)){b.hid=hid++;heads.push({id:b.hid,t:b.t,x:b.x});if(deferred.length&&hasContent())newPage()}
+  if(b.t==="img"&&hasContent()){const h=R(b);if(!tryAdd(h))deferred.push(b);continue} /* a picture that does not fit waits; the text keeps flowing */
+  place(b)}
+ if(deferred.length)newPage();
+ if(cur.length)pages.push(cur.join(""));
+ /* contents page */
+ const where=id=>pages.findIndex(p=>p.includes(` data-hid="${id}"`));
+ const mkToc=all=>`<h2 class="bk-h2">Contents</h2><ol class="bk-toc">${heads.filter(h=>h.t==="h2"||(all&&h.t==="h3"&&/^K\d/.test(h.x))).map(h=>`<li class="${h.t}"><button type="button" class="bk-tocl" data-act="bkTo" data-p="${where(h.id)+2}"><span>${esc(h.x.replace(/^UNIT I:\s*/i,""))}</span><i></i><b>${where(h.id)+2}</b></button></li>`).join("")}</ol>`;
+ inner.innerHTML=mkToc(true);const toc=fits()?inner.innerHTML:mkToc(false);meas.remove();
+ return {pages:[toc,...pages]}}
+function bkMark(html,re,alts,seen=new Set()){ /* underline the first use of each word on a page */
+ const box=document.createElement("div");box.innerHTML=html;
+ const walk=n=>{for(const c of [...n.childNodes]){if(c.nodeType===3){let m,frag=null,last=0;const s=c.nodeValue;
     const g=new RegExp(re.source,"gi");while((m=g.exec(s))){const hit=alts.find(a=>a[0].toLowerCase()===m[1].toLowerCase());if(!hit||seen.has(hit[1]))continue;seen.add(hit[1]);
      frag=frag||document.createDocumentFragment();frag.append(s.slice(last,m.index));const b=document.createElement("button");b.type="button";b.className="vw";b.dataset.act="vw";b.dataset.id=hit[1];b.textContent=m[0];frag.append(b);last=m.index+m[0].length}
     if(frag){frag.append(s.slice(last));c.replaceWith(frag)}}
    else if(c.nodeType===1&&!["BUTTON","FIGCAPTION","H1","H2","H3","B"].includes(c.tagName))walk(c)}};
  walk(box);return box.innerHTML}
 const bkFont=W=>Math.max(11,Math.min(16,Math.round(W/29)));
+function bkGoTo(p){if(!BK.pf)return;const last=BK.n-2,idx=Math.max(1,Math.min(last,Math.round(+p)||1)),cur=BK.pf.getCurrentPageIndex();
+ if(Math.abs(idx-cur)<=2)BK.pf.flip(idx);else{paperSound();BK.pf.turnToPage(idx);BK.upd&&BK.upd()}}
 async function bookStart(m){
  const stage=$("bkStage");if(!stage)return;
  try{
@@ -3135,23 +3178,32 @@ async function bookStart(m){
   let W=two?Math.min(Math.floor(cw/2)-4,470):Math.min(cw-4,480),H=Math.round(W*1.414);
   const maxH=Math.max(400,vh-(two?130:150));if(H>maxH){H=maxH;W=Math.round(H/1.414)}
   const base=m.book_url.replace(/[^/]*$/,"");const {pages}=bkPaginate(book,W,H,base,m.unit);
-  const total=pages.length+2+((pages.length)%2);
   const [no,...rest]=(book.title||m.title).split(":");
   const cover=`<div class="bk-page bk-cover" data-density="hard"><div class="bk-cv"><span class="bk-cv-mark">அ→A</span><div class="bk-cv-no">${esc(no.trim())}</div><div class="bk-cv-t">${esc((rest.join(":")||no).trim())}</div><div class="bk-cv-s">Tamil General English Portal<br>Live Language Coach</div></div></div>`;
   const back=`<div class="bk-page bk-cover bk-back" data-density="hard"><div class="bk-cv"><div class="bk-cv-s">End of ${esc(no.trim())}</div><div class="bk-cv-t" style="font-size:1.4em">Well done!</div><div class="bk-cv-s">Try the quizzes and tasks in this unit.</div></div></div>`;
-  const body=pages.map((h,i)=>`<div class="bk-page" data-density="soft"><div class="bk-in" style="--bkf:${bkFont(W)}px;padding:${Math.round(W*.075)}px ${Math.round(W*.075)}px ${Math.round(W*.105)}px">${h}</div><span class="bk-pn">${i+1}</span></div>`).join("")+(pages.length%2?'<div class="bk-page" data-density="soft"><div class="bk-in"></div></div>':"");
+  const notes=`<h2 class="bk-h2">My notes</h2><div class="bk-lines"></div>`;
+  const all=pages.length%2?[...pages,notes]:pages;
+  const body=all.map((h,i)=>`<div class="bk-page" data-density="soft"><div class="bk-in" style="${bkInStyle(W)}">${h}</div><span class="bk-pn">${i+1}</span></div>`).join("");
   stage.innerHTML=`<div class="bk-book" id="bkBook" style="width:${two?W*2:W}px;height:${H}px">${cover}${body}${back}</div>`;
   if(BK.pf){try{BK.pf.destroy()}catch(e){}}
   let start=0;try{start=+localStorage.getItem("llc_bk_"+m.id)||0}catch(e){}
-  BK.pf=new St.PageFlip($("bkBook"),{width:W,height:H,size:"fixed",showCover:true,usePortrait:!two,autoSize:true,maxShadowOpacity:.45,mobileScrollSupport:false,flippingTime:700,swipeDistance:25,clickEventForward:true,useMouseEvents:true,showPageCorners:true,startPage:Math.min(start,total-1),drawShadow:true});
+  BK.pf=new St.PageFlip($("bkBook"),{width:W,height:H,size:"fixed",showCover:true,usePortrait:!two,autoSize:true,maxShadowOpacity:.45,mobileScrollSupport:false,flippingTime:700,swipeDistance:25,clickEventForward:true,useMouseEvents:true,showPageCorners:true,startPage:Math.min(start,all.length),drawShadow:true});
   BK.pf.loadFromHTML(document.querySelectorAll("#bkBook .bk-page"));
   /* on a phone one page fills the screen: let go past the middle and the page turns (the library waits for the far edge) */
-  const fc=BK.pf.flipController||BK.pf.getFlipController?.();if(fc&&fc.stopMove&&!fc.__half){const sm=fc.stopMove.bind(fc);fc.__half=1;fc.stopMove=function(){try{if(this.calc&&BK.pf.getOrientation()==="portrait"){const t=this.calc.getPosition(),e=this.getBoundsRect(),y=this.calc.getCorner()==="bottom"?e.height:0;return t.x<=e.pageWidth*.55?this.animateFlippingTo(t,{x:-e.pageWidth,y},true):this.animateFlippingTo(t,{x:e.pageWidth,y},false)}}catch(err){}return sm()}}BK.n=BK.pf.getPageCount();BK.id=m.id;BK.unit=m.unit;
-  const upd=()=>{BK.page=BK.pf.getCurrentPageIndex();const n=$("bkNum");if(n)n.textContent=BK.page===0?"Cover":`${Math.min(BK.page,BK.n-2)} / ${BK.n-2}`;try{localStorage.setItem("llc_bk_"+BK.id,BK.page)}catch(e){}};
+  const fc=BK.pf.flipController||BK.pf.getFlipController?.();if(fc&&fc.stopMove&&!fc.__half){const sm=fc.stopMove.bind(fc);fc.__half=1;fc.stopMove=function(){try{if(this.calc&&BK.pf.getOrientation()==="portrait"){const t=this.calc.getPosition(),e=this.getBoundsRect(),y=this.calc.getCorner()==="bottom"?e.height:0;return t.x<=e.pageWidth*.55?this.animateFlippingTo(t,{x:-e.pageWidth,y},true):this.animateFlippingTo(t,{x:e.pageWidth,y},false)}}catch(err){}return sm()}}
+  BK.n=BK.pf.getPageCount();BK.id=m.id;BK.unit=m.unit;
+  const upd=BK.upd=()=>{BK.page=BK.pf.getCurrentPageIndex();const last=BK.n-2,p=Math.min(BK.page,last),inp=$("bkPg"),of=$("bkOf");
+   if(inp){if(document.activeElement!==inp)inp.value=BK.page===0?"":p;inp.placeholder=BK.page===0?"Cover":"";}if(of)of.textContent=`/ ${last}`;try{localStorage.setItem("llc_bk_"+BK.id,BK.page)}catch(e){}};
   BK.pf.on("flip",()=>{upd();if(RA.on&&BK.reading)setTimeout(bkSpeak,500)});
   BK.pf.on("changeState",e=>{if((e.data==="flipping"||e.data==="user_fold")&&!BK.snd){BK.snd=true;paperSound()}if(e.data==="read")BK.snd=false});
   upd();if(!two&&!document.fullscreenElement){const w=$("bkWrap");if(w)window.scrollTo({top:w.getBoundingClientRect().top+window.scrollY-78,behavior:"smooth"})}}
  catch(e){console.error(e);const l=$("bkLoad");if(l)l.textContent=e.message||"This book could not be opened."}}
+FORM.bkPg=(f,d)=>{$("bkPg")?.blur();bkGoTo(d.get("p"));setTimeout(()=>BK.upd&&BK.upd(),50)};
+Object.assign(ACT,{bkTo(el,e){e?.preventDefault?.();bkGoTo(el.dataset.p)},bkContents(){bkGoTo(1)}});
+document.addEventListener("focusin",e=>{if(e.target.id==="bkPg")e.target.select()});
+const _raRate20=CHG.raRate,_raVoice20=CHG.raVoice;
+CHG.raRate=el=>{if($("bkBook")){RA.rate=+el.value||1;if(RA.on&&BK.reading)bkSpeak()}else _raRate20?.(el)};
+CHG.raVoice=el=>{if($("bkBook")){RA.voice=el.value;if(RA.on&&BK.reading)bkSpeak()}else _raVoice20?.(el)};
 function paperSound(){if(!BK.sound)return;try{const C=BK.ctx||(BK.ctx=new(window.AudioContext||window.webkitAudioContext)());if(C.state==="suspended")C.resume();
  const d=.42,n=Math.floor(C.sampleRate*d),buf=C.createBuffer(1,n,C.sampleRate),ch=buf.getChannelData(0);let crack=0;
  for(let i=0;i<n;i++){const t=i/n,env=Math.pow(Math.sin(Math.PI*Math.min(1,t*1.1)),1.4);if(Math.random()<.0009)crack=1;crack*=.96;ch[i]=(Math.random()*2-1)*(env*(.45+.55*(1-t))*.7+crack*.5)}

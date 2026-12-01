@@ -997,3 +997,31 @@ button.tmc:hover{border-color:#c9c4ff;box-shadow:0 6px 16px rgba(25,33,58,.06)}
 .bk-tab th.bk-tick{font-size:.8em}
 .fd-t th,.fd-t td{white-space:normal}
 .bk-tab th{hyphens:manual;-webkit-hyphens:manual}.bk-tab th.bk-tick{min-width:3.2em}
+/* book: tighter, continuous pages */
+.bk-page .bk-in{line-height:1.48}
+.bk-in p{margin:0 0 .42em;text-align:justify;hyphens:auto;-webkit-hyphens:auto}
+.bk-in p.bk-cont{text-indent:0}
+.bk-h1{margin:0 0 .35em}
+.bk-h2{margin:.55em 0 .3em}
+.bk-h3{margin:.5em 0 .2em}
+.bk-in>.bk-h2:first-child,.bk-in>.bk-h3:first-child{margin-top:0}
+.bk-list{margin:0 0 .42em}.bk-list li{margin:.08em 0}
+.bk-fig{margin:.2em 0 .45em}
+.bk-tab{margin:0 0 .45em}.bk-tab th,.bk-tab td{padding:.22em .35em}
+.bk-voc{padding:.28em 0}
+.bk-toc{list-style:none;margin:0;padding:0;display:grid;gap:.1em}
+.bk-toc li.h3{padding-left:1em;font-size:.92em}
+.bk-tocl{display:flex;align-items:baseline;gap:.4em;width:100%;background:none;border:0;border-radius:4px;padding:.22em .2em;font:inherit;color:inherit;text-align:left;min-height:0;font-weight:400;cursor:pointer}
+.bk-toc li.h2 .bk-tocl{font-weight:700;color:#3f3591}
+.bk-tocl i{flex:1;border-bottom:1px dotted #b9b5cc;transform:translateY(-.25em)}
+.bk-tocl b{font-weight:700;font-family:Manrope,sans-serif;font-size:.9em}
+.bk-tocl:hover,.bk-tocl:focus-visible{background:#efedff}
+.bk-lines{height:80%;background:repeating-linear-gradient(to bottom,transparent 0,transparent 1.9em,#e6e2d6 1.9em,#e6e2d6 calc(1.9em + 1px))}
+.bk-pg{display:inline-flex;align-items:center;gap:4px;margin:0;font-size:13px;font-weight:700;color:var(--muted)}
+.bk-pg input{width:52px;height:36px;min-height:0;padding:0 4px;text-align:center;border:1px solid var(--line);border-radius:9px;font:700 14px 'DM Sans',sans-serif;color:var(--ink);background:#fff;-moz-appearance:textfield}
+.bk-pg input::-webkit-outer-spin-button,.bk-pg input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.bk-pg input:focus{outline:2px solid var(--purple);border-color:transparent}
+.bk-pg input::placeholder{font-size:11px;color:var(--muted)}
+.bk-tocl *,.vw *{pointer-events:none}
+.bk-voc .vw-head{justify-self:start;text-align:left}
+.bk-fig img{display:block;margin:0 auto}
