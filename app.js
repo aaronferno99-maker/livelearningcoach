@@ -2416,7 +2416,7 @@ async function fbStart(id,u){
   await fbRender(0)}
  catch(e){console.error(e);const l=$("fbLoad");if(l)l.innerHTML=`This book could not be shown here. <a href="${esc(u)}" target="_blank" rel="noopener">Open it in a new tab ↗</a>`}}
 async function fbRender(dir){const c=$("fbCanvas");if(!c||!FB.doc||FB.busy)return;FB.busy=true;
- try{const pg=await FB.doc.getPage(FB.page),stage=$("fbStage"),w=Math.max(260,Math.min(stage?.clientWidth||600,860)),v1=pg.getViewport({scale:1}),dpr=Math.min(window.devicePixelRatio||1,2),v=pg.getViewport({scale:w/v1.width*dpr});
+ try{const pg=await FB.doc.getPage(FB.page),stage=$("fbStage"),w=Math.round(Math.max(260,Math.min(stage?.clientWidth||600,860))*(FB.zoom||1)),v1=pg.getViewport({scale:1}),dpr=Math.min(window.devicePixelRatio||1,2),v=pg.getViewport({scale:w/v1.width*dpr});
   const tmp=document.createElement("canvas");tmp.width=Math.floor(v.width);tmp.height=Math.floor(v.height);await pg.render({canvasContext:tmp.getContext("2d"),viewport:v}).promise;
   if(!$("fbCanvas"))return;c.width=tmp.width;c.height=tmp.height;c.style.width=w+"px";c.style.height=Math.round(tmp.height/dpr)+"px";c.getContext("2d").drawImage(tmp,0,0);
   if(dir){c.classList.remove("turn-l","turn-r");void c.offsetWidth;c.classList.add(dir>0?"turn-l":"turn-r")}
@@ -2594,6 +2594,7 @@ const TMNAV=[["thome","Home","home"],["tall","All","all"],["tflip","Flipbooks","
 TABS.tamil=TMNAV.map(x=>[x[0],x[1]]);
 const tmBand=()=>`<div class="tmx-band" role="navigation" aria-label="Tamil students' portal">${TMNAV.map(([k,l,i])=>`<button type="button" class="${S.tab===k?"on":""}" data-act="tgo" data-k="${k}"${S.tab===k?' aria-current="page"':""}>${ti(i)}<span>${l}</span></button>`).join("")}</div>`;
 const tmShell=h=>`<div class="tmx">${tmBand()}<div class="tmx-sheet">${h}</div></div>`;
+const tmPl=w=>w==="Quiz"?"Quizzes":w+"s";
 const TT={flipbook:["Flipbook","book","tflip","c1"],video:["Video","video","tvideo","c2"],assessment:["Assessment","check","tassess","c3"],quiz:["Quiz","quiz","tquiz","c4"]};
 function tmItems(st){
  const M=(st.media||[]).map(m=>({id:m.id,type:m.section==="video"?"video":"flipbook",title:m.title,intro:m.intro,skill:null,created_at:m.created_at,url:m.url}));
@@ -2632,7 +2633,7 @@ async function tmListPage(types,title,lead){
  if(types.length>1){if(f)items=items.filter(i=>i.type===f);if(sk)items=items.filter(i=>i.skill===sk);if(q)items=items.filter(i=>`${i.title} ${i.intro||""} ${i.skill||""}`.toLowerCase().includes(q))}
  const all=tmItems(st),skills=[...new Set(all.map(i=>i.skill).filter(Boolean))];
  const fb=(k,v,l,on)=>`<button type="button" data-act="tfilt" data-f="${k}" data-v="${esc(v)}" class="${on?"on":""}">${l}</button>`;
- const filters=types.length>1?`${tmSearch(r.q,f==="video"?"video":"all")}<div class="tmx-filter">${fb("t","all","All",!f)}${Object.entries(TT).map(([k,v])=>fb("t",k,v[0]+"s",f===k)).join("")}</div>${skills.length?`<div class="tmx-filter tmx-skills"><span>Skill:</span>${fb("skill","","Any",!sk)}${skills.map(s=>fb("skill",s,esc(s),sk===s)).join("")}</div>`:""}`:"";
+ const filters=types.length>1?`${tmSearch(r.q,f==="video"?"video":"all")}<div class="tmx-filter">${fb("t","all","All",!f)}${Object.entries(TT).map(([k,v])=>fb("t",k,tmPl(v[0]),f===k)).join("")}</div>${skills.length?`<div class="tmx-filter tmx-skills"><span>Skill:</span>${fb("skill","","Any",!sk)}${skills.map(s=>fb("skill",s,esc(s),sk===s)).join("")}</div>`:""}`:"";
  return `<div class="tmx-top"><h2>${title}</h2><p>${lead}</p></div>${filters}<section class="tmx-sec"><div class="tmx-cards">${items.map(i=>tmCard(i,me)).join("")||`<div class="empty">${q||f||sk?"Nothing matches. Try another word or filter.":"Nothing here yet. Your professor will add it."}</div>`}</div></section>`}
 const tamilAll=()=>tmListPage(["flipbook","video","assessment","quiz"],"All learning material","Flipbooks, videos, assessments and quizzes in general English.");
 const tamilFlip2=()=>R().view==="book"?tamilFlip():tmListPage(["flipbook"],"Flipbooks","Open a book and turn the pages. Swipe, or use the arrows.");
@@ -2648,6 +2649,111 @@ Object.assign(ACT,{
  tfilt(el){const r={...R()};r[el.dataset.f]=el.dataset.v||undefined;setR(r)}});
 FORM.tsearch=(f,d)=>{RUN.st=null;S.tab="tall";S.r={q:String(d.get("q")||"").trim(),t:d.get("t")==="video"?"video":undefined};buildNav();render();window.scrollTo(0,0)};
 const _buildNav19b=buildNav;buildNav=function(){_buildNav19b();document.body.classList.toggle("tm-theme",!!user&&role()==="tamil")};
+
+/* ---------- v19c: detail pages (reader + side panel) and results with a filter sidebar ---------- */
+TI.share='<circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/>';
+TI.full='<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>';
+TI.filter='<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>';
+TI.reset='<path d="M4 12a8 8 0 108-8 8 8 0 00-5.7 2.3L4 8.5"/><path d="M4 4v4.5h4.5"/>';
+TI.left='<path d="M15 5l-7 7 7 7"/>';TI.right='<path d="M9 5l7 7-7 7"/>';
+TI.speak='<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/>';
+TI.stop='<rect x="6" y="6" width="12" height="12" rx="2"/>';
+const tmDate=d=>d?new Date(d).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):"-";
+
+/* ---- read aloud (the phone's own voice reads the page text) ---- */
+const RA={on:false,rate:1,voice:"female"};
+const raOK=()=>"speechSynthesis" in window&&typeof SpeechSynthesisUtterance!=="undefined";
+function raVoice(){const vs=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang));
+ const fem=/female|zira|samantha|susan|hazel|heera|veena|kate|serena|karen|moira|tessa|fiona|victoria|aria|jenny/i,male=/(^|\W)male|david|mark|daniel|alex|ravi|rishi|fred|guy|george|ryan/i;
+ const pick=RA.voice==="male"?vs.find(v=>male.test(v.name)&&!/female/i.test(v.name)):vs.find(v=>fem.test(v.name));
+ return pick||vs.find(v=>/en-IN/i.test(v.lang))||vs[0]||null}
+async function raText(){if(!FB.doc)return"";const tc=await(await FB.doc.getPage(FB.page)).getTextContent();return tc.items.map(i=>i.str).join(" ").replace(/\s+/g," ").trim()}
+function raBtn(){const b=$("raBtn");if(b){b.classList.toggle("on",RA.on);b.innerHTML=RA.on?`${ti("stop",16)} Stop`:`${ti("speak",16)} Read aloud`}}
+async function raSpeak(){if(!RA.on||!$("fbook"))return;speechSynthesis.cancel();const t=await raText();
+ if(!t){toast("This page is a picture with no text to read.");RA.on=false;return raBtn()}
+ const u=new SpeechSynthesisUtterance(t);u.rate=RA.rate;u.lang="en-IN";const v=raVoice();if(v)u.voice=v;
+ u.onend=()=>{if(!RA.on)return;if(FB.page<FB.n)fbTurn2(1);else{RA.on=false;raBtn()}};speechSynthesis.speak(u)}
+function raStop(){RA.on=false;try{speechSynthesis.cancel()}catch(e){}raBtn()}
+function fbTurn2(d){const p=FB.page;fbTurn(d);if(RA.on&&FB.page!==p)setTimeout(raSpeak,650)}
+ACT.fbgo=el=>fbTurn2(+el.dataset.d);
+const _render19c=render;render=async function(){const r=await _render19c();if(RA.on&&!$("fbook"))raStop();return r};
+
+/* ---- detail page: title band, reader or player, side panel, description ---- */
+async function tmDetail(m,st){
+ const me=st.student||{},isV=m.section==="video",u=await tmUrl(m),pdf=!isV&&u&&tmIsPdf(m,u);
+ const band=`<div class="tmd-band"><span class="tmd-logo">${ti(isV?"video":"book",26)}</span><div><h1>${esc(m.title)}</h1><p>${esc(me.department||"B.A. Tamil")}<i>•</i>English<i>•</i>${isV?"Video":"Flipbook"}</p></div><button type="button" class="tmd-share" data-act="tshare" data-n="${esc(m.title)}">${ti("share",16)} Share</button></div>`;
+ let reader;
+ if(pdf){S.after=()=>fbStart(m.id,u);
+  reader=`<div class="tmd-tools">${raOK()?`<button type="button" class="tmd-ra" id="raBtn" data-act="raToggle">${ti("speak",16)} Read aloud</button>
+   <select data-chg="raRate" aria-label="Reading speed"><option value="0.75" ${RA.rate==.75?"selected":""}>Slow</option><option value="1" ${RA.rate==1?"selected":""}>Speed: normal</option><option value="1.25" ${RA.rate==1.25?"selected":""}>Fast</option></select>
+   <select data-chg="raVoice" aria-label="Voice"><option value="female" ${RA.voice==="female"?"selected":""}>Female</option><option value="male" ${RA.voice==="male"?"selected":""}>Male</option></select>`:""}
+   <span class="tmd-zoom"><button type="button" data-act="fbzoom" data-d="-1" aria-label="Zoom out">−</button><button type="button" data-act="fbzoom" data-d="1" aria-label="Zoom in">+</button></span>
+   <span class="tmd-page"><input id="fbPageIn" type="number" min="1" value="${FB.id===m.id?FB.page:1}" data-chg="fbjump" aria-label="Page number"> / <b id="fbTotal">…</b></span>
+   <span class="tmd-nav"><button type="button" class="outline" data-act="fbgo" data-d="-1" id="fbPrev" disabled aria-label="Previous page">${ti("left",18)}</button><button type="button" class="primary" data-act="fbgo" data-d="1" id="fbNext" disabled aria-label="Next page">${ti("right",18)}</button></span></div>
+   <div class="fbook" id="fbook"><div class="fb-stage" id="fbStage"><canvas id="fbCanvas" aria-label="Book page"></canvas><div class="fb-load" id="fbLoad">Opening the book…</div></div></div>
+   <p class="tmd-prog" id="fbNum">Page …</p>`}
+ else if(isV)reader=`<div class="tmd-player">${await tmPlayer(m)}</div>`;
+ else{const d=driveId(u),src=d?`https://drive.google.com/file/d/${d}/preview`:u;reader=src&&/^https:\/\//i.test(src)?`<div class="fb-embed"><iframe src="${esc(src)}" title="${esc(m.title)}" allow="fullscreen" allowfullscreen loading="lazy"></iframe></div>`:'<p class="muted">This flipbook could not be opened.</p>'}
+ const items=tmItems(st).filter(i=>i.id!==m.id),pf=R().pf||"all";
+ const sec=(type,label)=>{const L=items.filter(i=>i.type===type);if(!L.length||(pf!=="all"&&pf!==type))return"";
+  return `<details class="tmd-acc" open><summary>${label}<span class="tmd-dot"></span></summary>${L.map(i=>{const [lab,ic,tab]=TT[i.type];
+   return `<button type="button" class="tmd-item" ${i.a?`data-act="tstart2" data-t="${tab}"`:`data-act="topen2" data-t="${tab}" data-v="${i.type==="video"?"watch":"book"}"`} data-id="${i.id}"><span class="tmd-mini ${TT[i.type][3]}">${ti(ic,16)}</span>${esc(i.title)}</button>`}).join("")}</details>`};
+ const pfb=(k,l,ic)=>`<button type="button" class="${pf===k?"on":""}" data-act="tpf" data-v="${k}">${ic?ti(ic,16):""}${l}</button>`;
+ const side=`<aside class="tmd-side"><div class="tmd-ptabs">${pfb("all","All")}${pfb("video","Video","video")}${pfb("flipbook","Books","book")}${pfb("quiz","Quizzes","quiz")}</div>
+  <div class="tmd-list"><h3>More to learn</h3>${sec("flipbook","Flipbooks")}${sec("video","Video content")}${sec("quiz","Quizzes")}${sec("assessment","Assessments")}${items.length?"":'<p class="muted small">More material will appear here.</p>'}</div></aside>`;
+ const back=`<button type="button" class="tmd-back" data-act="tgo" data-k="${isV?"tvideo":"tflip"}">${ti("left",16)} All ${isV?"videos":"flipbooks"}</button>`;
+ return `${back}${band}<div class="tmd-grid"><div class="tmd-main"><div class="tmd-reader" id="tmReader">${reader}</div>
+  <div class="tmd-actions"><h2>${esc(m.title)}</h2><span><button type="button" data-act="tshare" data-n="${esc(m.title)}">${ti("share",22)}<small>Share</small></button><button type="button" data-act="tfull">${ti("full",22)}<small>Full screen</small></button></span></div>
+  <div class="tmd-card"><h3>Description</h3><p>${m.intro?esc(m.intro):`${isV?"A short video lesson":"A flipbook"} in general English for ${esc(me.department||"Tamil")} students.`}</p></div>
+  <details class="tmd-acc2"><summary>About the content</summary><dl><dt>Type</dt><dd>${isV?"Video":"Flipbook"}</dd><dt>Added on</dt><dd>${tmDate(m.created_at)}</dd><dt>Medium</dt><dd>English</dd>${pdf?`<dt>Pages</dt><dd id="fbPagesDd">…</dd>`:""}</dl></details>
+  <details class="tmd-acc2"><summary>This is relevant for</summary><dl><dt>Department</dt><dd>${esc(me.department||"B.A. Tamil")}</dd><dt>Year</dt><dd>All years</dd><dt>Skill</dt><dd>${isV?"Listening and grammar":"Reading and vocabulary"}</dd></dl></details>
+ </div>${side}</div>`}
+const _fbRender19c=fbRender;fbRender=async function(dir){await _fbRender19c(dir);if(!FB.doc)return;
+ const pi=$("fbPageIn");if(pi){pi.value=FB.page;pi.max=FB.n}const tt=$("fbTotal");if(tt)tt.textContent=FB.n;const pd=$("fbPagesDd");if(pd)pd.textContent=FB.n;
+ const nb=$("fbNum");if(nb&&$("tmReader"))nb.textContent=`Page ${FB.page} of ${FB.n} · ${Math.round(FB.page/FB.n*100)}%`};
+Object.assign(ACT,{
+ raToggle(){if(!raOK())return;RA.on=!RA.on;raBtn();if(RA.on)raSpeak();else raStop()},
+ fbzoom(el){FB.zoom=Math.min(2.5,Math.max(1,(FB.zoom||1)+(+el.dataset.d)*0.25));$("fbStage")?.classList.toggle("zoomed",FB.zoom>1);FB.busy=false;fbRender(0)},
+ async tshare(el){const d={title:el.dataset.n,text:`${el.dataset.n}: Tamil students' English corner, Live Language Coach`,url:"https://www.livelanguagecoach.in/"};
+  try{if(navigator.share){await navigator.share(d);return}}catch(e){if(e&&e.name==="AbortError")return}
+  try{await navigator.clipboard.writeText(`${d.text} ${d.url}`);toast("Link copied. Paste it to share.")}catch(e){toast(`Share this link: ${d.url}`)}},
+ tfull(){const el=$("tmReader");const v=el?.querySelector("video");const t=v||el;if(!t?.requestFullscreen)return toast("Full screen is not available on this device.");t.requestFullscreen().then(()=>setTimeout(()=>{FB.busy=false;fbRender(0)},250)).catch(()=>toast("Full screen is not available here."))},
+ tpf(el){setR({...R(),pf:el.dataset.v})}});
+Object.assign(CHG,{
+ raRate(el){RA.rate=+el.value||1;if(RA.on)raSpeak()},
+ raVoice(el){RA.voice=el.value;if(RA.on)raSpeak()},
+ fbjump(el){const p=Math.round(+el.value);if(!FB.doc||!(p>=1&&p<=FB.n)){el.value=FB.page;return}const d=p-FB.page;FB.page=p;fbRender(d?Math.sign(d):0);if(RA.on)setTimeout(raSpeak,650)}});
+document.addEventListener("fullscreenchange",()=>{if($("fbCanvas")){FB.busy=false;setTimeout(()=>fbRender(0),200)}});
+
+/* ---- results with a filter sidebar ---- */
+async function tmResults2(types,label){
+ const r=R(),st=await tmLoad(),me=st.student||{},all=tmItems(st);let items=all.filter(i=>types.includes(i.type));
+ const multi=types.length>1,f=multi&&r.t&&r.t!=="all"?r.t:null,sk=r.skill||null,stt=r.st||null,q=(r.q||"").trim().toLowerCase();
+ if(f)items=items.filter(i=>i.type===f);if(sk)items=items.filter(i=>i.skill===sk);
+ if(q)items=items.filter(i=>`${i.title} ${i.intro||""} ${i.skill||""}`.toLowerCase().includes(q));
+ if(stt)items=items.filter(i=>{if(!i.a)return stt==="new";const d=tmDone(i.a).length;return stt==="done"?d>0:d===0});
+ const skills=[...new Set(all.filter(i=>types.includes(i.type)).map(i=>i.skill).filter(Boolean))];
+ const opt=(v,l,cur)=>`<option value="${esc(v)}" ${String(cur||"")===v?"selected":""}>${esc(l)}</option>`;
+ const side=`<aside class="tmr-side ${r.fo?"open":""}" id="tmSide"><div class="tmr-side-h"><span class="tmr-fic">${ti("filter",22)}</span><button type="button" class="tmr-reset" data-act="treset">Reset ${ti("reset",14)}</button></div>
+  <p class="tmr-hint">Filters matching your profile details</p>
+  ${multi?`<label>Type<select data-chg="tsel" data-f="t">${opt("","All types",f)}${Object.entries(TT).map(([k,v])=>opt(k,tmPl(v[0]),f)).join("")}</select></label>`:""}
+  <label>Department<select disabled>${opt("x",me.department||"B.A. Tamil","x")}</select></label>
+  <label>Medium<select disabled>${opt("x","English","x")}</select></label>
+  <label>Skill<select data-chg="tsel" data-f="skill" ${skills.length?"":"disabled"}>${opt("","Any skill",sk)}${skills.map(s=>opt(s,s,sk)).join("")}</select></label>
+  <label>Progress<select data-chg="tsel" data-f="st">${opt("","Any",stt)}${opt("new","Not done yet",stt)}${opt("done","Done",stt)}</select></label></aside>`;
+ const groups=Object.keys(TT).filter(k=>items.some(i=>i.type===k)).map(k=>[tmPl(TT[k][0]),items.filter(i=>i.type===k)]);
+ const what=q?`“${esc(r.q)}”`:f?tmPl(TT[f][0]).toLowerCase():label.toLowerCase();
+ return `${multi?tmSearch(r.q,f==="video"?"video":"all"):""}<div class="tmr"><button type="button" class="tmr-ftoggle" data-act="tfo">${ti("filter",18)} Filters</button>${side}
+  <section class="tmr-main"><h2 class="tmr-title">Showing results for ${what} <span class="tmx-count">${items.length}</span></h2>
+  ${groups.map(([g,L])=>`<div class="tmr-group"><h3>${ti("book",20)} ${g} <span class="tmx-count">${L.length}</span></h3><div class="tmx-cards">${L.map(i=>tmCard(i,me)).join("")}</div></div>`).join("")||`<div class="empty">${q||f||sk||stt?"Nothing matches these filters. Try Reset.":"Nothing here yet. Your professor will add it."}</div>`}</section></div>`}
+Object.assign(ACT,{
+ treset(){setR({fo:R().fo})},
+ tfo(){setR({...R(),fo:!R().fo})}});
+CHG.tsel=el=>{const r={...R()};r[el.dataset.f]=el.value||undefined;setR(r)};
+async function tamilFlip3(){const r=R();if(r.view==="book"){const st=await tmLoad(),m=st.media.find(x=>x.id===r.id);return m?tmDetail(m,st):'<div class="card">This flipbook is no longer available.</div>'}return tmResults2(["flipbook"],"Flipbooks")}
+async function tamilVideo3(){const r=R();if(r.view==="watch"){const st=await tmLoad(),m=st.media.find(x=>x.id===r.id);return m?tmDetail(m,st):'<div class="card">This video is no longer available.</div>'}return tmResults2(["video"],"Videos")}
+Object.assign(TAB,{tall:tmWrap(()=>tmResults2(["flipbook","video","assessment","quiz"],"All material")),tflip:tmWrap(tamilFlip3),tvideo:tmWrap(tamilVideo3),
+ tassess:tmWrap(()=>R().view==="run"?RUN.page():tmResults2(["assessment"],"Assessments")),tquiz:tmWrap(()=>R().view==="run"?RUN.page():tmResults2(["quiz"],"Quizzes"))});
 
 (async function init(){
  if(!db){$("app").innerHTML='<div class="notice">Could not load the Supabase library. Check your internet connection.</div>';return}
