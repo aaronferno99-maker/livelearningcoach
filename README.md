@@ -68,3 +68,16 @@ Supabase → SQL Editor → paste `database/schema_v17.sql` → Run. Quizzes hos
    - **Results (My library)** and **Guest Live Quiz data**: tap a student's name to see every question with their answer, the correct answer, right / wrong / no answer and the confidence they chose. Matching questions also show how many pairs were right (for example 3 of 4). Tick **Show only wrong and unanswered questions** to shorten the list.
    - **Download answers (detailed)** beside Download CSV: one row per student per question.
    - **Google Sheet sync** gets two new tabs, **Live quiz students** and **Live quiz answers**. A sheet that already syncs picks them up at the next sync (within 5 minutes); nothing to change in Google.
+
+## v19: Tamil students' portal, and "Move on automatically" in live quizzes
+1. Supabase → SQL Editor → paste `database/schema_v19.sql` → Run. Safe to run again. Do this BEFORE publishing the new site files.
+2. What changes:
+   - **Tamil students' portal.** On the **Join live** page, a **Tamil students** box sits below the live quiz box, with **Log in** and **Register** (name, roll number, department, year, email, year of birth; the password is last name + year of birth). These accounts get the role `tamil`: no research profile, no research steps, and nothing in the research statistics or Google Sheet tabs.
+   - Tamil students see **Home, Flipbooks, Videos, Assessments, Quizzes, Live quiz, Account**. A PDF flipbook turns page by page (swipe or arrows, works on phones); other links (Google Drive, FlipHTML5, Heyzine, Canva) open inside the page. Assessments allow one attempt; quizzes can be repeated and show the answer and explanation after each question.
+   - Researcher and professors: **Tamil portal** tab → Students (CSV, Remove), Flipbooks & videos (add link or upload PDF/MP4, hide, remove, preview), Assessments & quizzes (built in **My library → Tamil students**), Results (CSV).
+   - **Live quiz, own pace:** tick **Move on automatically** when starting the quiz, or in the waiting room / host screen. As soon as a student answers, their next question opens (after the confidence pick, if that is on). Untick it any time to bring back the Next button.
+
+### Tamil portal: units, K1–K5 levels and writing tasks (still v19)
+- `database/schema_v19.sql` now also adds units and levels, **writing tasks** (students type answers, save drafts, submit; professors give feedback and a score out of 10 under **Tamil portal → Writing tasks**).
+- **Unit I: Professional Communication**: run `database/content_unit1.sql` in the SQL Editor after schema_v19.sql (safe to run again). It adds the eTextbook flipbook (`content/unit1-professional-communication.pdf`, no answer keys), Activity 1 (matching), Activity 2 (fill in the blanks), K1 and K2 quizzes, a one-attempt Unit I test, and 13 writing tasks (Activities 3–4, K3, K4, K5, the group project, practicals 1–6, self-assessment checklist).
+- To change the unit's content, edit `database/build_unit1.py` and run `python3 database/build_unit1.py` to rebuild the SQL.
