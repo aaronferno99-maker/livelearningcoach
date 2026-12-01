@@ -187,7 +187,7 @@ function go(p,t){
 }
 function buildNav(){
  let items;
- if(!user)items=[["home","Home"],["about","About"],["purpose","Research"],["framework","Framework"],["portfolio","Portfolio"],["contact","Contact"],["portals","Portals"],["join","Join live"]];
+ if(!user)items=[["home","Home"],["about","About"],["purpose","Research"],["framework","Framework"],["portfolio","Portfolio"],["contact","Contact"],["portals","Portals"],["tamil","Tamil students"],["join","Join live"]];
  else items=(TABS[role()]||[]).map(([t,l])=>["app:"+t,l]);
  $("nav").innerHTML=items.map(([k,l])=>{const tab=k.startsWith("app:")?k.slice(4):null;const act=tab?(S.page==="app"&&S.tab===tab):(S.page===k);return `<button data-act="nav" data-k="${k}" class="${act?"active":""}">${l}</button>`}).join("");
  $("who").textContent=user?`${profile?.full_name||user.email} · ${ROLE_NAME[role()]||""}`:"Not signed in";
@@ -209,6 +209,7 @@ async function render(){
  try{
   if(S.page==="home"){a.innerHTML=`<div class="view-enter">${landingHome()}</div>`;startTelemetry()}else if(LAND.includes(S.page)){a.innerHTML=`<div class="view-enter">${landingSection(S.page)}</div>`}
   else if(S.page==="portfolio")a.innerHTML=portfolioPage();
+  else if(S.page==="tamil")a.innerHTML=`<div class="view-enter">${tamilLanding()}</div>`;
   else if(S.page.startsWith("staff-"))a.innerHTML=staffPage(S.page.slice(6));
   else if(S.page==="login")a.innerHTML=loginPage();
   else if(S.page==="forgot")a.innerHTML=forgotPage();
@@ -230,6 +231,8 @@ async function render(){
 function landingHome(){
  return `<div class="hero"><div><div class="eyebrow">ENGLISH LANGUAGE LEARNING &amp; RESEARCH PLATFORM</div><h1>Learn, practise and grow across six English skills.</h1><p>Interactive lessons, professor-guided progression, weekly assessment and personal feedback, built for undergraduate learners.</p><div class="actions"><button class="primary" data-act="nav" data-k="register">Register as a student</button><button class="soft" data-act="nav" data-k="login">Student login</button><button class="soft" data-act="nav" data-k="framework">Explore 6 skills →</button></div></div><div class="orb"><svg viewBox="0 0 180 180" width="150" height="150" fill="none"><circle class="orbit-slow" cx="90" cy="90" r="72" stroke="rgba(255,255,255,0.5)" stroke-width="1.5" stroke-dasharray="8 6"/><circle class="orbit-reverse" cx="90" cy="90" r="50" stroke="rgba(94,234,212,0.55)" stroke-width="1.5"/><path class="wave-float" d="M46 94 Q68 74 90 94 T134 94" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg></div></div>
 
+ <section class="tm-land" aria-label="Tamil Department students' portal"><span class="tm-land-mark" aria-hidden="true">அ→A</span><div class="tm-land-text"><div class="tm-land-eye">FOR TAMIL DEPARTMENT STUDENTS</div><h2>Tamil students' English corner</h2><p>Units, flipbooks, videos, quizzes and writing tasks in general English. Your own login, separate from the research.</p></div><div class="tm-land-actions"><button type="button" class="tm-land-primary" data-act="tland" data-v="login">Log in</button><button type="button" class="tm-land-soft" data-act="tland" data-v="register">Register</button></div></section>
+
  <div class="live-telemetry" aria-label="Live date, time, weather and location">
    <button type="button" class="tele-item tele-join" data-act="nav" data-k="join" aria-label="Join live class"><div class="tele-icon"><span class="join-dot"></span></div><div><small>Live class</small><strong>Join Live</strong></div><span class="join-arrow">→</span></button>
    <div class="tele-item"><div class="tele-icon">📅</div><div><small>Date</small><strong id="liveDate">--</strong></div></div>
@@ -237,6 +240,8 @@ function landingHome(){
    <div class="tele-item"><div class="tele-icon">🌤️</div><div><small>Live Weather</small><strong id="liveWeather">Loading…</strong></div></div>
    <div id="liveLocCard" class="tele-item tele-refresh" title="Tap to refresh GPS location"><div class="tele-icon">📍</div><div><small>Location (tap for GPS)</small><strong id="liveLoc">Detecting…</strong></div></div>
  </div>
+
+
 
  <div class="head"><div class="eyebrow">PLATFORM DIRECTORY</div><h2>Choose a section to open</h2><p>Click any button below to smoothly open that workspace.</p></div>
  <div class="features three">
@@ -253,7 +258,7 @@ function landingSection(sec){
  const back=`<div class="actions" style="margin:0 0 14px"><button class="outline" data-act="nav" data-k="home">← Back to home</button></div>`;
  const bio=(p,tag)=>`<div class="card"><div class="eyebrow">${tag}</div><h3>${esc(p.name)}</h3><p class="muted">${esc(p.role)}<br>${esc(p.inst)}</p><p>${esc(p.short)}</p></div>`;
  const portal=k=>`<div class="card portal"><i>${PORTALS[k].icon}</i><h3>${PORTALS[k].label} portal</h3><p class="muted">${PORTALS[k].text}</p><button class="primary" data-act="nav" data-k="${k==="student"?"login":"staff-"+k}">${k==="student"?"Student login":PORTALS[k].label+" login"}</button>${k==="student"?`<button class="soft" data-act="nav" data-k="register">Register</button>`:""}</div>`;
- if(sec==="portals")return back+`<div class="head"><div class="eyebrow">LOG IN</div><h2>Choose your portal</h2></div><div class="features three">${["student","teacher","researcher"].map(portal).join("")}</div>`;
+ if(sec==="portals")return back+`<div class="head"><div class="eyebrow">LOG IN</div><h2>Choose your portal</h2></div><div class="features three">${["student","teacher","researcher"].map(portal).join("")}</div><div class="card portal tm-portal-card"><i>அ</i><h3>Tamil students' portal</h3><p class="muted">For Tamil Department students: units, flipbooks, videos, quizzes and writing tasks in general English.</p><button class="primary" data-act="tland" data-v="login">Tamil student login</button><button class="soft" data-act="tland" data-v="register">Register</button></div>`;
  if(sec==="about")return back+`<div class="head"><div class="eyebrow">ABOUT THE WEBSITE</div><h2>What Live Language Coach is</h2></div><div class="card"><p>Live Language Coach is a web-based English learning platform for undergraduate students across six skills with guided materials, practice activities, assessments and personal feedback.</p></div>`;
  if(sec==="framework"){
   const desc={Listening:"Podcasts, conversations and comprehension.",Speaking:"Recorded responses, dialogues and role-play.",Reading:"Passages, inference and vocabulary in context.",Writing:"Paragraphs, emails and narratives with rubric feedback.",Grammar:"Sentence construction, tense and error correction.",Vocabulary:"Word banks, contextual use and word games."};
@@ -2953,6 +2958,17 @@ async function tmTestsAdmin(){
  <datalist id="tmActUnits">${units.map(u=>`<option value="${esc(u)}">`).join("")}</datalist>
  <div class="stack" style="margin-top:14px">${acts.map(row).join("")||'<div class="empty">No Tamil assessments or quizzes yet.</div>'}</div>`}
 FORM.tmactunit=async(f,d)=>{const r=await db.from("activities").update({unit:String(d.get("unit")||"").trim()||null,level:d.get("level")||null}).eq("id",f.dataset.id);if(r.error)return toast(v19msg(r.error));toast("Saved.")};
+
+/* ---------- v19e: Tamil students' portal on the landing page, the Portals page and the menu ---------- */
+function tamilLanding(){
+ return `<div class="tm-land tm-land-page"><span class="tm-land-mark" aria-hidden="true">அ→A</span><div class="tm-land-text"><div class="tm-land-eye">FOR TAMIL DEPARTMENT STUDENTS</div><h2>Tamil students' English corner</h2><p>General English for Tamil Department students. This portal is separate from the research.</p></div></div>
+ <div class="tm-land-grid"><div>${tamilAuthCard()}</div><div class="card tm-land-what"><h3>What you will find inside</h3><ul>
+  <li><b>Units</b> with a text to read, vocabulary, exercises from K1 to K5, practical activities and a reflection</li>
+  <li><b>Flipbooks</b> you can turn page by page, with read aloud</li><li><b>Videos</b>: short lessons</li>
+  <li><b>Quizzes</b> with the answer and explanation after each question, and one-attempt <b>assessments</b></li>
+  <li><b>Writing tasks</b> your professor reads and comments on</li><li><b>Live quiz</b> in class with a code</li></ul>
+  <p class="muted small">Your password is your last name followed by your year of birth, for example Selvam2006.</p></div></div>`}
+ACT.tland=el=>{S.tm=el.dataset.v==="register"?"register":"login";go("tamil");setTimeout(()=>window.scrollTo(0,0),200)};
 
 (async function init(){
  if(!db){$("app").innerHTML='<div class="notice">Could not load the Supabase library. Check your internet connection.</div>';return}
