@@ -33,7 +33,7 @@ const TABS={student:[["dash","My learning"],["videos","Video lectures"],["materi
  teacher:[["overview","Students"],["videos","Video lectures"],["materials","Materials"],["unlock","Unlock skills"],["assess","Assess"],["live","Live class"]],
  researcher:[["research","Research"],["cohort","Cohort"],["setup","Setup"],["data","Data"],["overview","Students"],["unlock","Unlock skills"],["assess","Assess"],["videos","Video lectures"],["materials","Materials"],["live","Live class"]],
  guide:[["research","Research"],["cohort","Cohort"],["data","Data"]]};
-const ROLE_NAME={student:"Student",teacher:"Professor",researcher:"Researcher",guide:"Researcher"};
+const ROLE_NAME={student:"Student",teacher:"Professor",researcher:"Researcher",guide:"Researcher",tamil:"Tamil student"};
 
 const URLH=new URLSearchParams(location.hash.slice(1));let RECOVERY=URLH.get("type")==="recovery",BOOTED=false;
 const AUTH_ERR=URLH.get("error_description");
@@ -200,7 +200,7 @@ async function loadUser(){
  sp=profile?.role==="student"?await ok(db.from("student_profiles").select("*").eq("user_id",user.id).maybeSingle()):null;
  const st=await ok(db.from("app_settings").select("*").eq("id",1).maybeSingle());if(st)settings=st;
 }
-const homeTab=()=>({student:"dash",teacher:"overview",researcher:"research",guide:"research"}[role()]||"dash");
+const homeTab=()=>({student:"dash",teacher:"overview",researcher:"research",guide:"research",tamil:"thome"}[role()]||"dash");
 
 /* ------------------------------------------------------------- render */
 async function render(){
@@ -334,7 +334,7 @@ function registerPage(){
 }
 const FORM={
  async login(f,d){const r=await db.auth.signInWithPassword({email:d.get("email"),password:d.get("password")});if(r.error)return toast(r.error.message);await loadUser();
-  if(role()&&role()!=="student"){const k=role()==="teacher"?"Professor":ROLE_NAME[role()];await db.auth.signOut();user=null;profile=null;sp=null;buildNav();return toast(`This is a ${k.toLowerCase()} account. Please use the ${k} portal.`)}
+  if(role()==="tamil"){go("app","thome");return}if(role()&&role()!=="student"){const k=role()==="teacher"?"Professor":ROLE_NAME[role()];await db.auth.signOut();user=null;profile=null;sp=null;buildNav();return toast(`This is a ${k.toLowerCase()} account. Please use the ${k} portal.`)}
   go("app",homeTab());setTimeout(()=>showQuoteModal("login"),350)},
  async staff(f,d){const want=f.dataset.role;const r=await db.auth.signInWithPassword({email:d.get("email"),password:d.get("password")});if(r.error)return toast(r.error.message);await loadUser();
   if(role()!==want){const got=role();await db.auth.signOut();user=null;profile=null;sp=null;buildNav();return toast(got==="guide"?"The research guide portal has been closed. Please contact the researcher.":got==="student"?`This account is not registered as ${PORTALS[want].label.toLowerCase()}. Ask the researcher for an invitation.`:`This account belongs to a different portal (${PORTALS[got]?.label||got}). Please use that portal.`)}
@@ -863,7 +863,7 @@ $("homeLink").onclick=e=>{e.preventDefault();user?go("app",homeTab()):go("home")
 /* =====================================================================
    v6 MODULE: research journey, activity runner, confidence meter
    ===================================================================== */
-const PURPOSE={anxiety:"Anxiety questionnaire",pre_questionnaire:"Questionnaire (before pre-test)",pretest:"Pre-test",intervention:"Intervention",posttest:"Post-test",post_questionnaire:"Final questionnaire",practice:"Practice",general:"Normal quiz"};
+const PURPOSE={anxiety:"Anxiety questionnaire",pre_questionnaire:"Questionnaire (before pre-test)",pretest:"Pre-test",intervention:"Intervention",posttest:"Post-test",post_questionnaire:"Final questionnaire",practice:"Practice",general:"Normal quiz",tamil_assessment:"Tamil students · Assessment",tamil_quiz:"Tamil students · Quiz"};
 const KIND={quiz:"Quiz",reading:"Reading passage",flashcards:"Flashcards",questionnaire:"Questionnaire"};
 const SEGMENTS=["Podcast","Video","Graphic novel","Multimodal"];
 const AR_OPTS=["Both the assertion and the reason are true, and the reason correctly explains the assertion.","Both the assertion and the reason are true, but the reason does not explain the assertion.","The assertion is true, but the reason is false.","The assertion is false, but the reason is true."];
@@ -1110,10 +1110,10 @@ const band=p=>p==null?"-":p>=80?"Excellent":p>=60?"Good":p>=40?"Developing":"Nee
 const isStaff=()=>["teacher","researcher"].includes(role());
 let ED=null;
 const blankQ=kind=>kind==="questionnaire"?{type:"likert"}:{type:"mcq"};
-function newED(kind,cat){ED={id:null,locked:false,qi:null,qf:blankQ(kind),keys:[],data:{kind,purpose:cat==="general"?"general":kind==="questionnaire"?"anxiety":kind==="flashcards"?"practice":"pretest",title:"",skill:"",segment:"",media_url:"",intro:"",passage:"",cards:[],questions:[],status:"draft",sort:0}}}
+function newED(kind,cat){ED={id:null,locked:false,qi:null,qf:blankQ(kind),keys:[],data:{kind,purpose:cat==="tamil"?"tamil_quiz":cat==="general"?"general":kind==="questionnaire"?"anxiety":kind==="flashcards"?"practice":"pretest",title:"",skill:"",segment:"",media_url:"",intro:"",passage:"",cards:[],questions:[],status:"draft",sort:0}}}
 async function loadED(id){const [a,k,att]=await Promise.all([ok(db.from("activities").select("*").eq("id",id).single()),ok(db.from("activity_keys").select("keys").eq("activity_id",id).maybeSingle()),ok(db.from("activity_attempts").select("id").eq("activity_id",id).limit(1))]);
  ED={id,locked:att.length>0,qi:null,qf:blankQ(a.kind),keys:k?.keys||[],data:{kind:a.kind,purpose:a.purpose,title:a.title,skill:a.skill||"",segment:a.segment||"",media_url:a.media_url||"",intro:a.intro||"",passage:a.passage||"",cards:a.cards||[],questions:a.questions||[],status:a.status,sort:a.sort||0}}}
-const purposesFor=k=>k==="questionnaire"?["anxiety","pre_questionnaire","post_questionnaire","general"]:k==="flashcards"?["practice","general"]:["pretest","intervention","posttest","practice","general"];
+const purposesFor=k=>String(ED?.data?.purpose||"").startsWith("tamil_")?["tamil_assessment","tamil_quiz"]:k==="questionnaire"?["anxiety","pre_questionnaire","post_questionnaire","general"]:k==="flashcards"?["practice","general"]:["pretest","intervention","posttest","practice","general"];
 function edSync(){if(!ED)return;const d=ED.data;document.querySelectorAll("[data-ed]").forEach(el=>{d[el.dataset.ed]=el.dataset.ed==="sort"?(+el.value||0):el.value});
  const p=$("edPassage");if(p)d.passage=cleanHTML(p.innerHTML);
  const c=$("edCards");if(c)d.cards=c.value.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.split(/\s*\|\s*|\s+[-–:]\s+|\t/);return {front:(m[0]||"").trim(),back:m.slice(1).join(" - ").trim()}}).filter(x=>x.front&&x.back);
@@ -1196,7 +1196,7 @@ function templateCSV(kind){
 const qLabel=q=>q.q||q.assertion||"Match the following";
 const typeName={mcq:"Multiple choice",tf:"True / False",ar:"Assertion & reason",match:"Match the following",likert:"Statement (1–5)"};
 
-const libSeg=cur=>`<div class="seg" style="margin-bottom:16px">${[["research","Research activities"],["general","Normal quizzes"],["guestdata","Guest Live Quiz data"]].map(x=>`<button data-act="libcat" data-c="${x[0]}" class="${cur===x[0]?"on":""}">${x[1]}</button>`).join("")}</div>`;
+const libSeg=cur=>`<div class="seg" style="margin-bottom:16px">${[["research","Research activities"],["general","Normal quizzes"],["tamil","Tamil students"],["guestdata","Guest Live Quiz data"]].map(x=>`<button data-act="libcat" data-c="${x[0]}" class="${cur===x[0]?"on":""}">${x[1]}</button>`).join("")}</div>`;
 /* Shared library row: the same Edit / Preview / Publish / Host live / Results / Duplicate /
    Delete controls everywhere an activity is listed. `extra` appends more buttons (used by
    the Guest Live Quiz data tab to add "View guest data report" alongside them). */
@@ -1255,19 +1255,19 @@ async function libraryTab(){
  if(r.view==="host")return hostPage();
  if(r.view==="guestreport")return guestReportPage(r.gid,r.gkind);
  ED=null;RUN.st=null;
- const cat=r.lcat==="guestdata"?"guestdata":r.lcat==="general"?"general":"research";
+ const cat=r.lcat==="guestdata"?"guestdata":r.lcat==="general"?"general":r.lcat==="tamil"?"tamil":"research";
  if(cat==="guestdata")return guestDataListPage();
  const [acts,atts]=await Promise.all([ok(db.from("activities").select("*").order("sort").order("created_at")),fetchAll("activity_attempts","activity_id,student_id,status")]);
  const cnt={};atts.filter(a=>a.status==="done").forEach(a=>(cnt[a.activity_id]=cnt[a.activity_id]||new Set()).add(a.student_id));
- const pool=acts.filter(a=>cat==="general"?a.purpose==="general":a.purpose!=="general");
+ const isT=p=>String(p).startsWith("tamil_");const pool=acts.filter(a=>cat==="general"?a.purpose==="general":cat==="tamil"?isT(a.purpose):a.purpose!=="general"&&!isT(a.purpose));
  const f=r.f||"all",shown=pool.filter(a=>f==="all"||a.status===f);
  const row=a=>libRow(a,cnt);
- const groups=cat==="general"?[["general",shown]].filter(g=>g[1].length):Object.keys(PURPOSE).filter(p=>p!=="general").map(p=>[p,shown.filter(a=>a.purpose===p)]).filter(g=>g[1].length);
- return `<div class="head"><div class="eyebrow">MY LIBRARY</div><h1>Activities and content</h1><p>${cat==="general"?"Ordinary quizzes for everyday practice — kept separate from the main research sequence.":"Create, preview, publish and remove everything students see in the research steps."}</p></div>
- <div class="seg" style="margin-bottom:16px">${[["research","Research activities"],["general","Normal quizzes"],["guestdata","Guest Live Quiz data"]].map(x=>`<button data-act="libcat" data-c="${x[0]}" class="${cat===x[0]?"on":""}">${x[1]}</button>`).join("")}</div>
- <div class="createbar">${[["quiz","✎","Quiz","Multiple choice, true/false, assertion-reason, matching"],["reading","☰","Reading passage","A passage with questions beside it"],["flashcards","❏","Flashcards","Term on the front, meaning on the back"],["questionnaire","◔","Questionnaire","Statements on a five-point scale"]].map(c=>`<button class="createtile" data-act="libnew" data-k="${c[0]}" data-cat="${cat}"><i>${c[1]}</i><b>${c[2]}</b><span>${c[3]}</span></button>`).join("")}</div>
+ const groups=cat==="general"?[["general",shown]].filter(g=>g[1].length):Object.keys(PURPOSE).filter(p=>p!=="general"&&(cat==="tamil"?isT(p):!isT(p))).map(p=>[p,shown.filter(a=>a.purpose===p)]).filter(g=>g[1].length);
+ return `<div class="head"><div class="eyebrow">MY LIBRARY</div><h1>Activities and content</h1><p>${cat==="tamil"?"Assessments and quizzes for the Tamil students' portal: general English only, never part of the research.":cat==="general"?"Ordinary quizzes for everyday practice — kept separate from the main research sequence.":"Create, preview, publish and remove everything students see in the research steps."}</p></div>
+ <div class="seg" style="margin-bottom:16px">${[["research","Research activities"],["general","Normal quizzes"],["tamil","Tamil students"],["guestdata","Guest Live Quiz data"]].map(x=>`<button data-act="libcat" data-c="${x[0]}" class="${cat===x[0]?"on":""}">${x[1]}</button>`).join("")}</div>
+ <div class="createbar">${[["quiz","✎","Quiz","Multiple choice, true/false, assertion-reason, matching"],["reading","☰","Reading passage","A passage with questions beside it"],["flashcards","❏","Flashcards","Term on the front, meaning on the back"],["questionnaire","◔","Questionnaire","Statements on a five-point scale"]].filter(c=>cat!=="tamil"||["quiz","reading"].includes(c[0])).map(c=>`<button class="createtile" data-act="libnew" data-k="${c[0]}" data-cat="${cat}"><i>${c[1]}</i><b>${c[2]}</b><span>${c[3]}</span></button>`).join("")}</div>
  <div class="row" style="margin:18px 0 10px"><div class="seg">${[["all","All"],["draft","Drafts"],["published","Published"]].map(x=>`<button data-act="libf" data-f="${x[0]}" class="${f===x[0]?"on":""}">${x[1]} (${pool.filter(a=>x[0]==="all"||a.status===x[0]).length})</button>`).join("")}</div>${cat==="research"?'<button class="soft" data-act="rview" data-v="perf">Students by performance</button>':""}</div>
- ${groups.map(([p,list])=>cat==="general"?`<div class="stack">${list.map(row).join("")}</div>`:`<h3 class="libh">${PURPOSE[p]}</h3><div class="stack">${list.map(row).join("")}</div>`).join("")||`<div class="empty">${cat==="general"?"No normal quizzes yet. Choose a type above to create one — it won't be part of the research sequence.":"Nothing here yet. Choose a type above to create your first activity."}</div>`}`}
+ ${groups.map(([p,list])=>cat==="general"?`<div class="stack">${list.map(row).join("")}</div>`:`<h3 class="libh">${PURPOSE[p]}</h3><div class="stack">${list.map(row).join("")}</div>`).join("")||`<div class="empty">${cat==="tamil"?"No Tamil assessments or quizzes yet. Choose Quiz or Reading passage above to create one.":cat==="general"?"No normal quizzes yet. Choose a type above to create one — it won't be part of the research sequence.":"Nothing here yet. Choose a type above to create your first activity."}</div>`}`}
 
 function editorPage(){
  const d=ED.data,isQ=d.kind==="questionnaire",isF=d.kind==="flashcards",n=d.questions.length,tg=null,f=ED.qf,lock=ED.locked;
@@ -1708,10 +1708,11 @@ function playPage(){
  const my=(LG.mine||[]).find(a=>a.q_index===e.q_index),isMatch=e.current?.type==="match";
  const answered=isMatch?LG.matchSent:LG.picked!=null,left=lgLeft(e);
  const status=e.phase==="reveal"?`<div class="fb ${my?.correct?"good":"bad"} lg-result"><b>${my?(my.correct?`✓ Correct! +${my.points} points`:"✗ Not this time"):"⏱ No answer"}</b><span>Your score: ${meRow?.score||0}${rank?` · position #${rank}`:""}</span></div>`
+  :answered&&LG.picked!==-1&&lgAuto(g)?`<div class="fb lg-result"><b>Answer saved${!isMatch&&LG.picked>=0?`: ${"ABCD"[LG.picked]||""}`:""}</b><span>${g.ask_confidence&&!LG.confSent?"Choose how confident you are, then you move on.":"Moving to the next question…"}</span></div>`
   :answered&&LG.picked!==-1?`<div class="fb lg-result"><b>Answer saved${!isMatch?`: ${"ABCD"[LG.picked]||""}`:""}</b><span>Not sure? ${isMatch?"Change a match and press Update":"Press another option"} until the time runs out. Your last choice is the one that counts.</span></div>`
   :answered?'<div class="fb lg-result"><b>Answer locked in</b><span>Wait for the result…</span></div>':"";
  const paused=g.paused_at&&e.phase==="question"?'<div class="lg-paused" role="status">⏸ Your professor has paused the quiz. Your timer is stopped. Wait here.</div>':"";
- const next=g.self_paced&&answered&&!g.paused_at?`<div class="actions"><button type="button" class="primary big-btn" data-act="lgnext">${e.q_index+1<g.n?"Next question →":"Finish ✓"}</button></div>`:"";
+ const next=g.self_paced&&answered&&!g.paused_at&&(!lgAuto(g)||LG.autoFail===e.q_index)?`<div class="actions"><button type="button" class="primary big-btn" data-act="lgnext">${e.q_index+1<g.n?"Next question →":"Finish ✓"}</button></div>`:"";
  return `<div class="lg-stage"><div class="row lg-playrow"><span class="badge">Question ${e.q_index+1} of ${g.n}</span><span class="lg-codemini" aria-label="Quiz code">Code <b>${esc(g.code||"")}</b></span>${e.phase==="question"?`<span class="lg-timer"><b id="lgSec">${Math.ceil(left)}</b>s</span>`:""}<span class="muted small">${meRow?.score||0} pts</span></div>
  ${e.phase==="question"?`<div class="bar lgbar"><i id="lgBar" style="width:${100*left/e.seconds}%"></i></div>`:""}${paused}${lgQuestion(e,{play:true})}${status}${next}${leave}</div>`}
 const joinQuizCard=()=>`<form data-form="lgjoin" class="card stack lg-join"><div class="eyebrow">LIVE QUIZ</div><h3>Join a live quiz</h3><p class="muted small">Type the six-digit code your professor shows on the screen.</p><div class="row"><input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="000000" class="codein"><button class="primary">Join</button></div></form>`;
@@ -2071,7 +2072,7 @@ async function liveTabStaff(){
   ${r.lqErrs?.length?`<div class="notice"><b>${r.lqErrs.length} part(s) could not be read:</b><ul class="small">${r.lqErrs.slice(0,10).map(e=>`<li>${esc(e)}</li>`).join("")}</ul></div>`:""}
   <label class="check"><input type="checkbox" name="collect_profile"> Collect each participant's details (subject, year, gender, native place, rural/urban) and consent before they can join — not needed for every live quiz</label>
   <label class="check"><input type="checkbox" name="ask_confidence"> Ask participants to rate how confident they are (1–10) after each answer</label>
-  <fieldset class="lg-modepick"><legend>How should the questions move?</legend><label class="check"><input type="radio" name="pace" value="self"> <span><b>Own pace</b> — every student starts from question 1, even if they join late</span></label><label class="check"><input type="radio" name="pace" value="together" checked> <span><b>Together</b> — you move the whole class to the next question</span></label></fieldset>
+  <fieldset class="lg-modepick"><legend>How should the questions move?</legend><label class="check"><input type="radio" name="pace" value="self"> <span><b>Own pace</b> — every student starts from question 1, even if they join late</span></label><label class="check"><input type="radio" name="pace" value="together" checked> <span><b>Together</b> — you move the whole class to the next question</span></label><label class="check"><input type="checkbox" name="auto_next"> <span><b>Move on automatically</b> (own pace) — as soon as a student answers, the next question opens. No Next button.</span></label></fieldset>
   <div class="actions" style="margin:0"><button type="button" class="soft" data-act="lqcheck">Check questions</button><button class="primary big-btn">Create and start ▶</button></div><div id="lqPreview">${r.lqPrev||""}</div></form>`;
  else form=`<form data-form="session" data-type="${t}" class="card stack lbuild"><div class="form-grid"><label>Title<input name="title" required placeholder="e.g. Warm-up"></label><label>Timer${timerSel("timer","",true)}</label></div>
   <label>${t==="word"?"Prompt (e.g. One word that describes the sea)":t==="open"?"Question":"Question"}<textarea name="prompt" rows="2" required></textarea></label>
@@ -2109,7 +2110,7 @@ Object.assign(FORM,{
  async lqcreate(f,d){const p=parseImport(d.get("txt"),"quiz");if(!p.out.length)return toast(p.errs[0]?`No questions found. ${p.errs[0]}`:"Paste questions or upload a file first.");
   if(p.errs.length&&!confirm(`${p.out.length} question(s) are ready and ${p.errs.length} part(s) could not be read. Start with the ${p.out.length} question(s)?`))return;
   const id=await rpc("save_activity",{p_id:null,p_data:{kind:"quiz",purpose:"live",title:String(d.get("title")).trim(),questions:p.out.map(x=>x.q),status:"published"},p_keys:p.out.map(x=>x.k)});
-  const g=await hostLive({p_activity:id,p_seconds:+d.get("seconds")||20,p_collect_profile:d.get("collect_profile")==="on",p_ask_confidence:d.get("ask_confidence")==="on",p_self_paced:d.get("pace")==="self"});LG={id:g.id,host:true};await lgPull();S.r={view:"host",id:g.id};render();window.scrollTo(0,0)},
+  const g=await hostLive({p_activity:id,p_seconds:+d.get("seconds")||20,p_collect_profile:d.get("collect_profile")==="on",p_ask_confidence:d.get("ask_confidence")==="on",p_self_paced:d.get("pace")==="self"});if(d.get("auto_next")==="on"){const a=await db.rpc("live_set_auto",{p_game:g.id,p_on:true});if(a.error)toast(lgAutoMsg(a.error))}LG={id:g.id,host:true};await lgPull();S.r={view:"host",id:g.id};render();window.scrollTo(0,0)},
  async session(f,d){const type=f.dataset.type||d.get("type"),opts=type==="poll"?pollChoices(String(d.get("options")||"")).opts:String(d.get("options")||"").split("\n").map(x=>x.trim()).filter(Boolean);
   if((type==="poll"||type==="quiz")&&opts.length<2)return toast("Add at least two choices.");if(new Set(opts).size!==opts.length)return toast("Each choice must be different.");
   const sec=+d.get("timer")||0;let code,n=0;do{code=String(Math.floor(100000+Math.random()*900000));n++}while(n<6&&((await db.from("sessions").select("id").eq("code",code)).data||[]).length);
@@ -2353,6 +2354,228 @@ function cbStart(){const w=$("chatbotWidget"),wrap=w?.querySelector(".chatbot-to
   if(inn&&!s){s=document.createElement("button");s.type="button";s.className="nav-signout";s.textContent="Sign out";s.onclick=()=>a.click();n.appendChild(s)}else if(!inn&&s)s.remove()};
  new MutationObserver(sync).observe(a,{childList:true,characterData:true,subtree:true});new MutationObserver(()=>{if(!n.querySelector(".nav-signout"))sync()}).observe(n,{childList:true});mq.addEventListener?.("change",sync);sync()};
  document.readyState==="loading"?document.addEventListener("DOMContentLoaded",go):go()})();
+
+/* =====================================================================
+   v19 MODULE: Tamil students' portal (general English, never research)
+   and "move on automatically" for own-pace live quizzes
+   ===================================================================== */
+const v19missing=e=>/PGRST20[25]|schema cache|Could not find the (function|table)|relation .* does not exist|column .* does not exist/i.test(`${e?.message} ${e?.code}`);
+const v19msg=e=>v19missing(e)?"This needs the database update: run database/schema_v19.sql in Supabase (SQL Editor).":(e?.message||String(e));
+const lgAutoMsg=v19msg;
+TABS.tamil=[["thome","Home"],["tflip","Flipbooks"],["tvideo","Videos"],["tassess","Assessments"],["tquiz","Quizzes"],["tlive","Live quiz"],["profile","Account"]];
+[TABS.researcher,TABS.teacher].forEach(t=>{if(!t.some(x=>x[0]==="tamil")){const i=t.findIndex(x=>x[0]==="library");t.splice(i<0?t.length:i+1,0,["tamil","Tamil portal"])}});
+
+/* ---------- Tamil student: data ---------- */
+const TM={st:null,csv:{}};
+async function tmLoad(){const r=await db.rpc("tamil_state");if(r.error)throw new Error(v19msg(r.error));TM.st=r.data;return r.data}
+const tmDone=a=>(a.attempts||[]).filter(t=>t.status==="done");
+const tmBest=a=>{const d=tmDone(a);return d.length?Math.max(...d.map(t=>+t.pct||0)):null};
+const tmHead=(eye,h,p)=>`<div class="head"><div class="eyebrow">${eye}</div><h1>${h}</h1>${p?`<p>${p}</p>`:""}</div>`;
+const tmOf=sec=>(TM.st?.media||[]).filter(m=>m.section===sec);
+async function tmUrl(m){if(m.storage_path){const s=await db.storage.from("materials").createSignedUrl(m.storage_path,6*3600);return s.data?.signedUrl||null}return m.url||null}
+const driveId=u=>{const m=String(u||"").match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=\w+&)?id=)([\w-]{20,})/);return m?m[1]:null};
+const tmIsPdf=(m,u)=>(m.storage_path?/\.pdf$/i.test(m.storage_path):/\.pdf(\?|#|$)/i.test(u||""));
+
+/* ---------- Tamil student: home ---------- */
+async function tamilHome(){
+ const st=await tmLoad(),A=st.activities,M=st.media;
+ const cnt={tflip:M.filter(m=>m.section==="flipbook").length,tvideo:M.filter(m=>m.section==="video").length,tassess:A.filter(a=>a.purpose==="tamil_assessment").length,tquiz:A.filter(a=>a.purpose==="tamil_quiz").length};
+ const pend=A.filter(a=>a.purpose==="tamil_assessment"&&!tmDone(a).length).length;
+ const tile=(k,ic,t,d)=>`<button type="button" class="tm-tile" data-act="tgo" data-k="${k}"><i aria-hidden="true">${ic}</i><b>${t}</b><span>${d}</span><em>${cnt[k]} ${cnt[k]===1?"item":"items"}</em></button>`;
+ const sv=lgSaved();
+ return `${sv?`<div class="card lg-resume"><div><div class="eyebrow">YOUR QUIZ IS STILL ON</div><h3>${esc(sv.title||"Live quiz")}</h3><p class="muted small">Code <b>${esc(sv.code||"")}</b></p></div><button type="button" class="primary big-btn" data-act="lgresume">Resume quiz →</button></div>`:""}
+ ${tmHead("TAMIL STUDENTS · GENERAL ENGLISH",`Vanakkam, ${esc((profile?.full_name||"").split(" ")[0]||"friend")}!`,"Read, watch, practise and test your English. Everything here is for your own learning.")}
+ ${pend?`<div class="notice">You have <b>${pend}</b> assessment${pend>1?"s":""} still to do.</div>`:""}
+ <div class="tm-tiles">${tile("tflip","📖","Flipbooks","Turn the pages and read")}${tile("tvideo","▶","Videos","Watch short lessons")}${tile("tassess","✓","Assessments","One attempt · see your score")}${tile("tquiz","✎","Quizzes","Practise as often as you like")}</div>
+ <div class="card tm-livecard"><div><div class="eyebrow">LIVE QUIZ</div><h3>Quiz in class?</h3><p class="muted small">Type the code your professor shows on the screen.</p></div><button class="primary" data-act="tgo" data-k="tlive">Join live quiz</button></div>`}
+
+/* ---------- flipbooks: a PDF turns page by page; other links open in a frame ---------- */
+async function tamilFlip(){
+ const r=R(),st=await tmLoad();
+ if(r.view==="book"){const m=st.media.find(x=>x.id===r.id);return m?flipPage(m):'<div class="card">This flipbook is no longer available.</div>'}
+ const list=tmOf("flipbook");
+ return tmHead("FLIPBOOKS","Flipbooks","Open a book and turn the pages. Swipe, or use the arrows.")+`<div class="tm-grid">${list.map(m=>`<button type="button" class="card tm-item" data-act="topen" data-v="book" data-id="${m.id}"><span class="tm-cover" aria-hidden="true">📖</span><b>${esc(m.title)}</b>${m.intro?`<span class="muted small">${esc(m.intro)}</span>`:""}</button>`).join("")||'<div class="empty">No flipbooks yet. Your professor will add them here.</div>'}</div>`}
+const FB={doc:null,id:null,page:1,n:0,busy:false};
+async function flipPage(m){
+ const u=await tmUrl(m);const head=tmHead("FLIPBOOK",esc(m.title),m.intro?esc(m.intro):"");
+ if(!u)return head+'<div class="card">This flipbook could not be opened.</div>';
+ const openBtn=`<a class="soft linkbtn" href="${esc(u)}" target="_blank" rel="noopener">Open in a new tab ↗</a>`;
+ if(tmIsPdf(m,u)){S.after=()=>fbStart(m.id,u);
+  return head+`<div class="fbook" id="fbook"><div class="fb-stage" id="fbStage"><canvas id="fbCanvas" aria-label="Book page"></canvas><div class="fb-load" id="fbLoad">Opening the book…</div></div>
+  <div class="actions fb-nav"><button type="button" class="outline" data-act="fbgo" data-d="-1" id="fbPrev" disabled>← Previous</button><span class="badge" id="fbNum">…</span><button type="button" class="primary" data-act="fbgo" data-d="1" id="fbNext" disabled>Next →</button></div></div><div class="actions">${openBtn}</div>`}
+ const d=driveId(u),src=d?`https://drive.google.com/file/d/${d}/preview`:u;
+ if(!/^https:\/\//i.test(src))return head+'<div class="card">This link cannot be shown here.</div>';
+ return head+`<div class="fb-embed"><iframe src="${esc(src)}" title="${esc(m.title)}" allow="fullscreen" allowfullscreen loading="lazy"></iframe></div><div class="actions">${openBtn}</div>`}
+let PDFJS=null;
+function loadPdfJs(){if(PDFJS)return PDFJS;const base="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/";
+ PDFJS=new Promise((res,rej)=>{if(window.pdfjsLib){window.pdfjsLib.GlobalWorkerOptions.workerSrc=base+"pdf.worker.min.js";return res(window.pdfjsLib)}
+  const s=document.createElement("script");s.src=base+"pdf.min.js";s.onload=()=>{try{window.pdfjsLib.GlobalWorkerOptions.workerSrc=base+"pdf.worker.min.js";res(window.pdfjsLib)}catch(e){rej(e)}};
+  s.onerror=()=>{PDFJS=null;rej(new Error("The book viewer could not load."))};document.head.appendChild(s)});return PDFJS}
+async function fbStart(id,u){
+ try{const lib=await loadPdfJs();if(FB.id!==id||!FB.doc){FB.doc=null;FB.doc=await lib.getDocument({url:u}).promise;FB.id=id;FB.n=FB.doc.numPages;FB.page=Math.min(Math.max(1,+(lsGet("llc_fb_"+id)||1)),FB.n)}
+  await fbRender(0)}
+ catch(e){console.error(e);const l=$("fbLoad");if(l)l.innerHTML=`This book could not be shown here. <a href="${esc(u)}" target="_blank" rel="noopener">Open it in a new tab ↗</a>`}}
+async function fbRender(dir){const c=$("fbCanvas");if(!c||!FB.doc||FB.busy)return;FB.busy=true;
+ try{const pg=await FB.doc.getPage(FB.page),stage=$("fbStage"),w=Math.max(260,Math.min(stage?.clientWidth||600,860)),v1=pg.getViewport({scale:1}),dpr=Math.min(window.devicePixelRatio||1,2),v=pg.getViewport({scale:w/v1.width*dpr});
+  const tmp=document.createElement("canvas");tmp.width=Math.floor(v.width);tmp.height=Math.floor(v.height);await pg.render({canvasContext:tmp.getContext("2d"),viewport:v}).promise;
+  if(!$("fbCanvas"))return;c.width=tmp.width;c.height=tmp.height;c.style.width=w+"px";c.style.height=Math.round(tmp.height/dpr)+"px";c.getContext("2d").drawImage(tmp,0,0);
+  if(dir){c.classList.remove("turn-l","turn-r");void c.offsetWidth;c.classList.add(dir>0?"turn-l":"turn-r")}
+  $("fbLoad")?.remove();$("fbNum").textContent=`Page ${FB.page} of ${FB.n}`;$("fbPrev").disabled=FB.page<=1;$("fbNext").disabled=FB.page>=FB.n;lsSet("llc_fb_"+FB.id,FB.page)}
+ catch(e){console.error(e)}finally{FB.busy=false}}
+function fbTurn(d){if(!FB.doc||FB.busy||!$("fbCanvas"))return;const p=FB.page+d;if(p<1||p>FB.n)return;FB.page=p;fbRender(d)}
+(function(){let x0=null,y0=null;
+ document.addEventListener("touchstart",e=>{if(!e.target.closest("#fbStage"))return;x0=e.touches[0].clientX;y0=e.touches[0].clientY},{passive:true});
+ document.addEventListener("touchend",e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;x0=null;if(Math.abs(dx)>45&&Math.abs(dx)>1.4*Math.abs(dy))fbTurn(dx<0?1:-1)},{passive:true});
+ document.addEventListener("keydown",e=>{if(!$("fbook")||/input|textarea|select/i.test(e.target.tagName))return;if(e.key==="ArrowRight")fbTurn(1);if(e.key==="ArrowLeft")fbTurn(-1)})})();
+
+/* ---------- videos ---------- */
+async function tmPlayer(m){const u=await tmUrl(m);if(!u)return '<p class="muted">This video could not be opened.</p>';const y=ytId(u);
+ if(y)return `<div class="player"><iframe src="https://www.youtube-nocookie.com/embed/${y}?rel=0" title="${esc(m.title)}" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>`;
+ const d=driveId(u);if(d)return `<div class="player"><iframe src="https://drive.google.com/file/d/${d}/preview" title="${esc(m.title)}" allow="autoplay; fullscreen" allowfullscreen></iframe></div>`;
+ if(m.storage_path||/\.(mp4|webm|m4v|mov)(\?|$)/i.test(u))return `<video controls playsinline preload="metadata" src="${esc(u)}" class="tm-video"></video>`;
+ return `<a class="soft linkbtn" href="${esc(u)}" target="_blank" rel="noopener">Open the video ↗</a>`}
+async function tamilVideo(){
+ const r=R(),st=await tmLoad();
+ if(r.view==="watch"){const m=st.media.find(x=>x.id===r.id);if(!m)return '<div class="card">This video is no longer available.</div>';return tmHead("VIDEO",esc(m.title),m.intro?esc(m.intro):"")+`<div class="card">${await tmPlayer(m)}</div>`}
+ const list=tmOf("video");
+ return tmHead("VIDEOS","Videos","Short lessons to watch at your own pace.")+`<div class="tm-grid">${list.map(m=>{const y=m.url?ytId(m.url):null;
+  return `<button type="button" class="card tm-item" data-act="topen" data-v="watch" data-id="${m.id}">${y?`<img class="tm-thumb" src="https://i.ytimg.com/vi/${y}/hqdefault.jpg" alt="" loading="lazy">`:'<span class="tm-cover" aria-hidden="true">▶</span>'}<b>${esc(m.title)}</b>${m.intro?`<span class="muted small">${esc(m.intro)}</span>`:""}</button>`}).join("")||'<div class="empty">No videos yet. Your professor will add them here.</div>'}</div>`}
+
+/* ---------- assessments (one attempt) and quizzes (practice) ---------- */
+async function tamilActs(purpose){
+ const r=R();if(r.view==="run")return RUN.page();
+ const st=await tmLoad(),isA=purpose==="tamil_assessment",list=st.activities.filter(a=>a.purpose===purpose);
+ const row=a=>{const d=tmDone(a),last=d.slice(-1)[0],open=(a.attempts||[]).some(t=>t.status==="open");
+  const right=isA&&d.length?`<span class="chip c-Completed">Completed · ${last.score}/${last.total}</span>`
+   :`${d.length?`<span class="chip c-Completed">Best ${Math.round(tmBest(a))}%</span>`:""}<button class="${d.length&&!open?"soft":"primary"}" data-act="tstart" data-id="${a.id}">${open?"Continue":d.length?"Try again":"Start"}</button>`;
+  return `<div class="card activity tm-row"><div class="badge">${a.kind==="reading"?"Reading":esc(a.skill||"Quiz")}</div><div class="info"><b>${esc(a.title)}</b><div class="muted small">${a.n} questions${a.intro?" · "+esc(a.intro):""}</div></div>${right}</div>`};
+ return tmHead(isA?"ASSESSMENTS":"QUIZZES",isA?"Assessments":"Quizzes",isA?"Each assessment can be taken once. Answer every question, then submit to see your score.":"Practise as often as you like. After each question you see the right answer and an explanation.")
+  +`<div class="stack">${list.map(row).join("")||`<div class="empty">No ${isA?"assessments":"quizzes"} yet.</div>`}</div>`}
+
+/* ---------- live quiz: the roll number goes in as the name ---------- */
+async function tamilLive(){if(R().view==="play")return playPage();
+ const roll=(TM.st||await tmLoad().catch(()=>null))?.student?.roll_no||"";let h=joinPage(true);
+ if(roll)h=h.replace(/id="displayName" value="[^"]*"/,`id="displayName" value="${esc(roll)}"`);return h}
+
+Object.assign(TAB,{thome:tamilHome,tflip:tamilFlip,tvideo:tamilVideo,tassess:()=>tamilActs("tamil_assessment"),tquiz:()=>tamilActs("tamil_quiz"),tlive:tamilLive,tamil:tamilAdmin});
+Object.assign(ACT,{
+ tgo(el){RUN.st=null;S.r=null;go("app",el.dataset.k)},
+ topen(el){setR({...R(),view:el.dataset.v,id:el.dataset.id})},
+ fbgo(el){fbTurn(+el.dataset.d)},
+ async tstart(el){const st=TM.st||await tmLoad();const a=st.activities.find(x=>x.id===el.dataset.id);if(!a)return;
+  if(a.purpose==="tamil_assessment"&&!(a.attempts||[]).some(t=>t.status==="open")&&!confirm("You can take this assessment only once. Start now?"))return;
+  await RUN.open(a,"",null);if(RUN.st)RUN.st.confDone=true},
+ tmode(el){S.tm=el.dataset.v;render();setTimeout(()=>$("tamilBox")?.scrollIntoView({behavior:"smooth",block:"start"}),60)}});
+const _profileTab19=profileTab0;profileTab0=async function(){if(role()!=="tamil")return _profileTab19();
+ const t=(TM.st||await tmLoad().catch(()=>({})))?.student||{};
+ return `<div class="head"><h1>My account</h1></div><div class="card"><div class="form-grid"><div><b>Name</b><br>${esc(profile?.full_name||"")}</div><div><b>Roll number</b><br>${esc(t.roll_no||"-")}</div><div><b>Department</b><br>${esc(t.department||"-")}</div><div><b>Year</b><br>${t.year?["","I","II","III","IV","V"][t.year]+" Year":"-"}</div><div><b>Email</b><br>${esc(profile?.email||user.email)}</div></div></div>`};
+
+/* ---------- Join live page: Tamil students log in or register just below the live quiz box ---------- */
+function tamilAuthCard(){const reg=S.tm==="register",f=(n,l,t="text",x="")=>`<label>${l}<input name="${n}" type="${t}" ${x}></label>`;
+ const login=`<form data-form="tlogin" class="stack"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button class="primary">Log in</button><p class="small"><a href="#" data-act="nav" data-k="forgot">Forgot password?</a></p></form>`;
+ const register=`<form data-form="tregister" class="stack"><div class="form-grid">${f("full_name","Full name","text",'required data-pwsrc="1" autocomplete="name"')}${f("roll_no","Roll number","text",'required maxlength="20" autocapitalize="characters" placeholder="e.g. 25UTA104"')}
+  ${f("department","Department / course","text",'required value="B.A. Tamil"')}<label>Year<select name="year" required><option value="">Select</option><option value="1">I Year</option><option value="2">II Year</option><option value="3">III Year</option></select></label>
+  ${f("email","Email address","email",'required autocomplete="email"')}${f("birth_year","Year of birth","number",'required min="1980" max="2012" data-pwsrc="1" placeholder="e.g. 2006"')}</div>
+  <div class="pwbox"><div><div class="eyebrow">YOUR PASSWORD</div><output id="pwOut" class="pwout">Type your full name and year of birth</output><p class="muted small">Your password is your <b>last name</b> followed by your <b>year of birth</b>, for example <b>Aaron2006</b>. Write it down.</p></div><input type="hidden" name="password" id="pwVal"></div>
+  <button class="primary">Create my account</button></form>`;
+ return `<div class="card stack tm-auth" id="tamilBox"><div class="row"><div><div class="eyebrow">TAMIL STUDENTS</div><h3 style="margin:4px 0">Tamil students' English corner</h3></div><span class="tm-mark" aria-hidden="true">அ→A</span></div>
+ <p class="muted small">Flipbooks, videos, assessments and quizzes in general English for Tamil department students. This is separate from the research.</p>
+ <div class="seg"><button type="button" data-act="tmode" data-v="login" class="${reg?"":"on"}">Log in</button><button type="button" data-act="tmode" data-v="register" class="${reg?"on":""}">Register</button></div>${reg?register:login}</div>`}
+const _joinPage19=joinPage;joinPage=function(inApp){const h=_joinPage19(inApp);return !inApp&&!user?h+tamilAuthCard():h};
+const tmOut=async msg=>{await db.auth.signOut();user=null;profile=null;sp=null;buildNav();toast(msg)};
+Object.assign(FORM,{
+ async tlogin(f,d){const r=await db.auth.signInWithPassword({email:String(d.get("email")).trim(),password:d.get("password")});if(r.error)return toast(r.error.message);await loadUser();
+  if(role()!=="tamil")return tmOut(role()==="student"?"This is a research student account. Please use the Student portal.":"This account is not a Tamil student account. Please use your own portal.");
+  go("app","thome")},
+ async tregister(f,d){const meta={portal:"tamil"};["full_name","roll_no","department","year"].forEach(k=>meta[k]=String(d.get(k)||"").trim());meta.roll_no=meta.roll_no.toUpperCase();
+  const by=+d.get("birth_year"),pw=genPassword(meta.full_name,by);if(!(by>=1980&&by<=2012))return toast("Enter your year of birth, e.g. 2006.");if(!pw)return toast("Type your full name in English letters.");
+  const chk=await db.rpc("tamil_state");if(chk.error&&v19missing(chk.error))return toast("Registration is not open yet. Please try again later.");
+  const r=await db.auth.signUp({email:String(d.get("email")).trim(),password:pw,options:{data:meta}});
+  if(r.error)return toast(/rate limit/i.test(r.error.message)?"Too many sign-ups from this network. Wait five minutes, or use mobile data.":/registered/i.test(r.error.message)?"This email already has an account. Choose Log in.":r.error.message);
+  if(!r.data.session){S.tm="login";render();return toast("Account created. Open the email we sent to confirm it, then log in.")}
+  await loadUser();if(role()!=="tamil")return tmOut("This email already belongs to another account. Use a different email, or log in to your own portal.");
+  go("app","thome");setTimeout(()=>toast(`Welcome! Your password is ${pw}. Please write it down.`),450)}});
+
+/* ---------- researcher and professors: Tamil portal ---------- */
+async function tmRoster(){const [ps,ts]=await Promise.all([ok(db.from("profiles").select("id,full_name,email,created_at").eq("role","tamil")),ok(db.from("tamil_students").select("*"))]);
+ const T={};ts.forEach(t=>T[t.user_id]=t);return ps.map(p=>({...p,t:T[p.id]||{}})).sort((a,b)=>lgKey(a.t.roll_no||a.full_name).localeCompare(lgKey(b.t.roll_no||b.full_name),undefined,{numeric:true}))}
+async function tmActs(){const acts=await ok(db.from("activities").select("id,title,purpose,kind,status,questions,created_at,sort").in("purpose",["tamil_assessment","tamil_quiz"]).order("sort").order("created_at"));
+ const ids=acts.map(a=>a.id);const atts=ids.length?await fetchAll("activity_attempts","student_id,activity_id,attempt_no,score,total,pct,status,finished_at",q=>q.in("activity_id",ids).eq("status","done")):[];return {acts,atts}}
+const tmYr=y=>y?["","I","II","III","IV","V"][y]||y:"";
+async function tamilAdmin(){
+ const r=R(),sec=r.ts||"students";
+ if(r.view==="mview"){const m=await ok(db.from("tamil_media").select("*").eq("id",r.id).maybeSingle());if(!m)return '<div class="card">Not found.</div>';
+  const body=m.section==="video"?tmHead("PREVIEW · VIDEO",esc(m.title),m.intro?esc(m.intro):"")+`<div class="card">${await tmPlayer(m)}</div>`:await flipPage(m);return `<div class="notice">Preview: this is what Tamil students see.</div>`+body}
+ const seg=`<div class="seg" style="margin-bottom:16px">${[["students","Students"],["media","Flipbooks & videos"],["tests","Assessments & quizzes"],["results","Results"]].map(x=>`<button type="button" data-act="tsec" data-v="${x[0]}" class="${sec===x[0]?"on":""}">${x[1]}</button>`).join("")}</div>`;
+ let body;try{body=sec==="media"?await tmMediaAdmin():sec==="tests"?await tmTestsAdmin():sec==="results"?await tmResults():await tmStudents()}catch(e){body=`<div class="notice">${esc(v19msg(e))}</div>`}
+ return tmHead("TAMIL STUDENTS' PORTAL","Tamil portal","General English for Tamil students: their own login, flipbooks, videos, assessments and quizzes. Nothing here is part of the research.")+seg+body}
+async function tmStudents(){
+ const [st,{acts,atts}]=await Promise.all([tmRoster(),tmActs()]);const can=role()==="researcher";
+ const rows=st.map((s,i)=>{const mine=atts.filter(t=>t.student_id===s.id),done=new Set(mine.map(t=>t.activity_id)).size,avg=mine.length?mine.reduce((a,t)=>a+(+t.pct||0),0)/mine.length:null;
+  return {s,i,done,avg,cells:[i+1,s.full_name,s.t.roll_no,s.t.department,tmYr(s.t.year),s.email,fmtDT(s.created_at),done,avg==null?"":avg.toFixed(1)]}});
+ TM.csv.students={name:"tamil_students.csv",head:["S.No","Name","Roll no","Department","Year","Email","Registered","Activities done","Average %"],rows:rows.map(x=>x.cells)};
+ return `<div class="card stack"><div class="row"><b>${st.length} Tamil student${st.length===1?"":"s"} registered</b>${st.length?'<button type="button" class="soft" data-act="tcsv" data-k="students">Download CSV</button>':""}</div>
+ <p class="muted small">Students register themselves on the <b>Join live</b> page, in the <b>Tamil students</b> box below the live quiz. Their accounts cannot open the research. ${acts.length} assessment${acts.length===1?"":"s"} and quiz${acts.length===1?"":"zes"} so far.</p>
+ ${st.length?`<div class="tm-scroll"><table><thead><tr><th>S.No</th><th>Name</th><th>Roll no</th><th>Department</th><th>Year</th><th>Email</th><th>Registered</th><th>Done</th><th>Average</th>${can?"<th></th>":""}</tr></thead><tbody>${rows.map(x=>`<tr><td>${x.i+1}</td><td>${esc(x.s.full_name)}</td><td>${esc(x.s.t.roll_no||"")}</td><td>${esc(x.s.t.department||"")}</td><td>${tmYr(x.s.t.year)}</td><td>${esc(x.s.email||"")}</td><td>${fmtDT(x.s.created_at)}</td><td>${x.done}</td><td>${x.avg==null?"-":Math.round(x.avg)+"%"}</td>${can?`<td><button type="button" class="linklike" data-act="tmrm" data-id="${x.s.id}" data-n="${esc(x.s.full_name||"")}">Remove</button></td>`:""}</tr>`).join("")}</tbody></table></div>`:'<div class="empty">No Tamil students have registered yet.</div>'}</div>`}
+async function tmMediaAdmin(){
+ const list=await ok(db.from("tamil_media").select("*").order("section").order("sort").order("created_at"));
+ const form=`<form data-form="tmedia" class="card stack"><h3>Add a flipbook or a video</h3><div class="form-grid"><label>Type<select name="section"><option value="flipbook">Flipbook</option><option value="video">Video</option></select></label><label>Title<input name="title" required maxlength="120"></label><label>Order in the list<input name="sort" type="number" value="0"></label></div>
+ <label>Short description (optional)<input name="intro" maxlength="200"></label>
+ <label>Link<input name="url" type="url" placeholder="YouTube, Google Drive, a PDF link, or a FlipHTML5 / Heyzine / Canva link"></label>
+ <label>Or upload a file: PDF for a flipbook, MP4 for a video (up to 50 MB)<input name="file" type="file" accept="application/pdf,.pdf,video/mp4,video/webm"></label>
+ <p class="muted small">An uploaded PDF opens as a page-turning book that works on phones. For Google Drive links, set sharing to <b>Anyone with the link</b>.</p>
+ <button class="primary">Add and publish</button></form>`;
+ const row=m=>`<div class="card activity tm-row"><div class="badge">${m.section==="video"?"Video":"Flipbook"}</div><div class="info"><b>${esc(m.title)}</b><div class="muted small">${m.storage_path?"Uploaded file":esc(m.url||"")}${m.intro?" · "+esc(m.intro):""}</div></div><span class="chip ${m.status==="published"?"c-Completed":""}">${m.status==="published"?"Published":"Hidden"}</span><button type="button" class="soft" data-act="tmview" data-id="${m.id}">Preview</button><button type="button" class="outline" data-act="tmtoggle" data-id="${m.id}" data-s="${m.status==="published"?"draft":"published"}">${m.status==="published"?"Hide":"Publish"}</button><button type="button" class="outline danger" data-act="tmdel" data-id="${m.id}">Remove</button></div>`;
+ return form+`<h3 class="libh">Added so far (${list.length})</h3><div class="stack">${list.map(row).join("")||'<div class="empty">Nothing added yet.</div>'}</div>`}
+async function tmTestsAdmin(){
+ const {acts,atts}=await tmActs();
+ const row=a=>{const n=new Set(atts.filter(t=>t.activity_id===a.id).map(t=>t.student_id)).size;
+  return `<div class="card activity tm-row"><div class="badge">${a.purpose==="tamil_assessment"?"Assessment":"Quiz"}</div><div class="info"><b>${esc(a.title)}</b><div class="muted small">${(a.questions||[]).length} questions · ${n} student${n===1?"":"s"} done</div></div><span class="chip ${a.status==="published"?"c-Completed":""}">${a.status==="published"?"Published":"Draft"}</span><button type="button" class="soft" data-act="libedit2" data-id="${a.id}">Open</button></div>`};
+ return `<div class="card stack"><p class="muted">Build these in <b>My library → Tamil students</b>, with the same question types and import as the research activities. <b>Assessment</b>: one attempt, answers checked at the end. <b>Quiz</b>: as many attempts as they like, with the answer and explanation after each question.</p>
+ <div class="createbar">${[["quiz","✎","Quiz or assessment","Multiple choice, true/false, assertion-reason, matching"],["reading","☰","Reading passage","A passage with questions beside it"]].map(c=>`<button type="button" class="createtile" data-act="tnew" data-k="${c[0]}"><i>${c[1]}</i><b>${c[2]}</b><span>${c[3]}</span></button>`).join("")}</div>
+ <div class="actions" style="margin-top:0"><button type="button" class="outline" data-act="tlib">Open My library → Tamil students</button></div></div>
+ <div class="stack" style="margin-top:14px">${acts.map(row).join("")||'<div class="empty">No Tamil assessments or quizzes yet.</div>'}</div>`}
+async function tmResults(){
+ const [st,{acts,atts}]=await Promise.all([tmRoster(),tmActs()]);const P={},A={};st.forEach(s=>P[s.id]=s);acts.forEach(a=>A[a.id]=a);
+ const list=atts.filter(t=>P[t.student_id]&&A[t.activity_id]).sort((a,b)=>(b.finished_at||"").localeCompare(a.finished_at||""));
+ const cells=list.map((t,i)=>{const s=P[t.student_id],a=A[t.activity_id];return [i+1,s.full_name,s.t.roll_no,a.title,a.purpose==="tamil_assessment"?"Assessment":"Quiz",t.attempt_no,t.score,t.total,t.pct,t.finished_at?fmtDT(t.finished_at):""]});
+ TM.csv.results={name:"tamil_results.csv",head:["S.No","Name","Roll no","Activity","Type","Attempt","Score","Out of","Percent","Finished"],rows:cells};
+ return `<div class="card stack"><div class="row"><b>${list.length} finished attempt${list.length===1?"":"s"}</b>${list.length?'<button type="button" class="soft" data-act="tcsv" data-k="results">Download CSV</button>':""}</div>
+ ${list.length?`<div class="tm-scroll"><table><thead><tr>${["S.No","Name","Roll no","Activity","Type","Try","Score","%","Finished"].map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${cells.map(c=>`<tr><td>${c[0]}</td><td>${esc(c[1])}</td><td>${esc(c[2]||"")}</td><td>${esc(c[3])}</td><td>${c[4]}</td><td>${c[5]}</td><td>${c[6]}/${c[7]}</td><td>${Math.round(+c[8]||0)}%</td><td>${c[9]}</td></tr>`).join("")}</tbody></table></div>`:'<div class="empty">No results yet.</div>'}</div>`}
+Object.assign(ACT,{
+ tsec(el){setR({ts:el.dataset.v})},
+ tmview(el){setR({...R(),view:"mview",id:el.dataset.id})},
+ async tmtoggle(el){const r=await db.from("tamil_media").update({status:el.dataset.s}).eq("id",el.dataset.id);if(r.error)return toast(v19msg(r.error));toast(el.dataset.s==="published"?"Published.":"Hidden from students.");render()},
+ async tmdel(el){if(!confirm("Remove this for everyone?"))return;const m=await ok(db.from("tamil_media").select("storage_path").eq("id",el.dataset.id).maybeSingle());
+  const r=await db.from("tamil_media").delete().eq("id",el.dataset.id);if(r.error)return toast(v19msg(r.error));if(m?.storage_path)await db.storage.from("materials").remove([m.storage_path]);toast("Removed.");render()},
+ async tmrm(el){if(!confirm(`Remove ${el.dataset.n||"this student"} and all their saved work? This cannot be undone.`))return;try{await rpc("tamil_remove",{p_user:el.dataset.id})}catch{return}toast("Removed.");render()},
+ tcsv(el){const c=TM.csv[el.dataset.k];if(c)download(c.name,"﻿"+[csvLine(c.head),...c.rows.map(csvLine)].join("\n"))},
+ tnew(el){newED(el.dataset.k,"tamil");S.tab="library";S.r={view:"edit",id:null};render();window.scrollTo(0,0)},
+ tlib(){S.tab="library";S.r={lcat:"tamil",f:"all"};render();window.scrollTo(0,0)}});
+Object.assign(FORM,{
+ async tmedia(f,d){const file=d.get("file"),url=String(d.get("url")||"").trim(),has=file&&file.size;let storage_path=null;
+  if(!has&&!url)return toast("Paste a link or choose a file.");if(!has&&!/^https:\/\//i.test(url))return toast("The link must start with https://");
+  if(has){if(file.size>50*1048576)return toast("File is larger than 50 MB.");storage_path=`${user.id}/tamil_${Date.now()}_${file.name.replace(/[^\w.-]/g,"_")}`;const u=await db.storage.from("materials").upload(storage_path,file);if(u.error)return toast(u.error.message)}
+  const r=await db.from("tamil_media").insert({section:d.get("section"),title:String(d.get("title")).trim(),intro:String(d.get("intro")||"").trim()||null,url:has?null:url,storage_path,sort:+d.get("sort")||0,status:"published"});
+  if(r.error){if(storage_path)await db.storage.from("materials").remove([storage_path]);return toast(v19msg(r.error))}
+  toast("Added. Tamil students can see it now.");render()}});
+
+/* ---------- live quiz: "move on automatically" (own pace) ---------- */
+const lgAuto=g=>!!(g&&g.self_paced&&g.auto_next&&LG&&!LG.host);
+function lgAutoCheck(){if(!LG||LG.host)return;const g=LG.game;if(!lgAuto(g)||g.phase!=="question"||g.paused_at)return;
+ const e=lgEff();if(!e||!e.q_started_at||!LG.myq||LG.myq.q_index>=g.n)return;
+ const answered=e.current?.type==="match"?LG.matchSent:LG.picked!=null;if(!answered)return;
+ if(g.ask_confidence&&!LG.confSent&&LG.picked!==-1)return;
+ if(LG.autoNext===e.q_index)return;LG.autoNext=e.q_index;const me=LG,qi=e.q_index;
+ setTimeout(async()=>{for(let w=0;(me.sending||me.want)&&w<40;w++)await new Promise(r=>setTimeout(r,150));
+  if(LG!==me||me.myq?.q_index!==qi)return;try{await lgNext()}catch(err){console.warn(err)}
+  setTimeout(()=>{if(LG===me&&me.myq?.q_index===qi){me.autoFail=qi;render()}},4000)},900)}
+const _lgTick19=lgTick;lgTick=function(){_lgTick19();try{lgAutoCheck()}catch(e){console.warn(e)}};
+const _hostPage19=hostPage;hostPage=async function(){let h=await _hostPage19();const g=LG?.game;
+ if(g&&(g.phase==="lobby"||(g.self_paced&&g.phase==="question")))h=h.replace('<div class="actions">',`<label class="check lg-auto"><input type="checkbox" data-chg="lgauto" ${g.auto_next?"checked":""}> <span><b>Move on automatically</b>${g.self_paced?"":" (works in Own pace)"} — as soon as a student answers, their next question opens. No Next button.</span></label><div class="actions">`);
+ return h};
+CHG.lgauto=async el=>{const on=el.checked,r=await db.rpc("live_set_auto",{p_game:LG.id,p_on:on});if(r.error){el.checked=!on;return toast(lgAutoMsg(r.error))}
+ await lgPull();toast(on?"Students now move on by themselves after answering.":"Students press Next to move on.")};
 
 (async function init(){
  if(!db){$("app").innerHTML='<div class="notice">Could not load the Supabase library. Check your internet connection.</div>';return}

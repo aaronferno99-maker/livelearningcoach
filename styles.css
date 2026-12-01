@@ -721,3 +721,30 @@ body.mood-on.m-night header{background:linear-gradient(120deg,rgba(255,255,255,.
  .sd-table td.sd-qt,.sd-table td[data-l]{grid-column:1/-1;min-width:0}
  .sd-table td[data-l]::before{content:attr(data-l) ": ";font-weight:700;color:var(--muted)}
  .sd-ty{display:inline;margin-left:4px}}
+
+/* v19: Tamil students' portal, page-turning flipbook, live quiz "move on automatically" */
+.tm-auth{max-width:560px;margin-top:18px;border:2px solid #f2c27a!important;background:linear-gradient(135deg,#fffaf0,#fff)!important}
+.tm-mark{font:800 18px Manrope;color:#a8650f;background:#fff1d6;border-radius:12px;padding:8px 12px;white-space:nowrap}
+.tm-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+.tm-tile{display:grid;gap:6px;align-content:start;text-align:left;background:white;border:1px solid var(--line);border-radius:16px;padding:18px;color:var(--ink);transition:transform .15s,box-shadow .15s}
+.tm-tile:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(25,33,58,.08)}
+.tm-tile i{font-style:normal;font-size:26px}.tm-tile b{font:800 17px Manrope}.tm-tile span{color:var(--muted);font-weight:500;font-size:13px}.tm-tile em{font-style:normal;font-size:11px;color:var(--purple);font-weight:800}
+.tm-livecard{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}.tm-livecard h3{margin:4px 0}
+.tm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.tm-item{display:grid;gap:8px;align-content:start;text-align:left;color:var(--ink);font-weight:600}
+.tm-cover{display:grid;place-items:center;height:120px;border-radius:12px;background:linear-gradient(135deg,var(--lav),#e7f8f2);font-size:40px}
+.tm-thumb{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;background:#0b0d1a}
+.tm-video{width:100%;border-radius:12px;background:#000}
+.tm-row{flex-wrap:wrap}.tm-scroll{overflow-x:auto}
+.fbook{display:grid;gap:4px}
+.fb-stage{position:relative;display:grid;place-items:center;min-height:320px;background:#efe9dc;border-radius:16px;padding:14px;overflow:hidden;perspective:1400px;touch-action:pan-y}
+.fb-stage canvas{max-width:100%;background:white;box-shadow:0 8px 28px rgba(40,30,10,.22);border-radius:3px}
+.fb-load{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);text-align:center;padding:20px}
+.fb-nav{justify-content:center;align-items:center}
+.turn-l{animation:fbL .45s ease-out}.turn-r{animation:fbR .45s ease-out}
+@keyframes fbL{from{transform:rotateY(-70deg);transform-origin:left center;opacity:.35}to{transform:none;transform-origin:left center;opacity:1}}
+@keyframes fbR{from{transform:rotateY(70deg);transform-origin:right center;opacity:.35}to{transform:none;transform-origin:right center;opacity:1}}
+.fb-embed{width:100%;height:min(78vh,820px);border-radius:16px;overflow:hidden;background:#efe9dc}.fb-embed iframe{width:100%;height:100%;border:0}
+.lg-auto{margin:12px 0 0;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:inherit;border-radius:12px;padding:12px;text-align:left}
+@media(max-width:800px){.tm-tiles{grid-template-columns:repeat(2,1fr)}}
+@media(prefers-reduced-motion:reduce){.turn-l,.turn-r{animation:none}}
