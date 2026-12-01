@@ -2577,6 +2577,78 @@ const _hostPage19=hostPage;hostPage=async function(){let h=await _hostPage19();c
 CHG.lgauto=async el=>{const on=el.checked,r=await db.rpc("live_set_auto",{p_game:LG.id,p_on:on});if(r.error){el.checked=!on;return toast(lgAutoMsg(r.error))}
  await lgPull();toast(on?"Students now move on by themselves after answering.":"Students press Next to move on.")};
 
+/* ---------- v19b: Tamil portal look: warm band of tabs, greeting card, subject chips, recent cards ---------- */
+const TI={home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+ all:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3"/><path d="M3 12h18"/>',
+ book:'<path d="M3 5h6a3 3 0 013 3v12a2 2 0 00-2-2H3z"/><path d="M21 5h-6a3 3 0 00-3 3v12a2 2 0 012-2h7z"/>',
+ video:'<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/>',
+ check:'<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2h11"/>',
+ quiz:'<circle cx="12" cy="12" r="9"/><path d="M9.2 9.3a2.9 2.9 0 115 2c-.9.6-2.2 1.2-2.2 2.7"/><path d="M12 17.3v.2"/>',
+ live:'<circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 000 7M15.5 8.5a5 5 0 010 7M5.6 5.6a9 9 0 000 12.8M18.4 5.6a9 9 0 010 12.8"/>',
+ user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/>',
+ doc:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h7M9 16h7"/>',
+ search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+ info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'};
+const ti=(k,s=20)=>`<svg class="ti" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TI[k]||TI.doc}</svg>`;
+const TMNAV=[["thome","Home","home"],["tall","All","all"],["tflip","Flipbooks","book"],["tvideo","Videos","video"],["tassess","Assessments","check"],["tquiz","Quizzes","quiz"],["tlive","Live quiz","live"],["profile","Account","user"]];
+TABS.tamil=TMNAV.map(x=>[x[0],x[1]]);
+const tmBand=()=>`<div class="tmx-band" role="navigation" aria-label="Tamil students' portal">${TMNAV.map(([k,l,i])=>`<button type="button" class="${S.tab===k?"on":""}" data-act="tgo" data-k="${k}"${S.tab===k?' aria-current="page"':""}>${ti(i)}<span>${l}</span></button>`).join("")}</div>`;
+const tmShell=h=>`<div class="tmx">${tmBand()}<div class="tmx-sheet">${h}</div></div>`;
+const TT={flipbook:["Flipbook","book","tflip","c1"],video:["Video","video","tvideo","c2"],assessment:["Assessment","check","tassess","c3"],quiz:["Quiz","quiz","tquiz","c4"]};
+function tmItems(st){
+ const M=(st.media||[]).map(m=>({id:m.id,type:m.section==="video"?"video":"flipbook",title:m.title,intro:m.intro,skill:null,created_at:m.created_at,url:m.url}));
+ const A=(st.activities||[]).map(a=>({id:a.id,type:a.purpose==="tamil_assessment"?"assessment":"quiz",title:a.title,intro:a.intro,skill:a.skill,created_at:a.created_at,n:a.n,a}));
+ return [...M,...A]}
+function tmCard(it,me){
+ const [lab,ic,tab,c]=TT[it.type],y=it.type==="video"&&it.url?ytId(it.url):null;
+ const cover=y?`<img src="https://i.ytimg.com/vi/${y}/mqdefault.jpg" alt="" loading="lazy">`:`<span class="tmx-cover ${c}">${ti(ic,30)}<b>${esc(it.title)}</b></span>`;
+ let status="",tag="button",attrs=`type="button" data-id="${it.id}" data-t="${tab}"`;
+ if(it.a){const d=tmDone(it.a),open=(it.a.attempts||[]).some(t=>t.status==="open");
+  if(it.type==="assessment"&&d.length){const l=d.slice(-1)[0];status=`<span class="tmx-done">Completed · ${l.score}/${l.total}</span>`;tag="div";attrs=`aria-label="${esc(it.title)}: completed"`}
+  else{status=open?`<span class="tmx-open">In progress</span>`:d.length?`<span class="tmx-done">Best ${Math.round(tmBest(it.a))}%</span>`:it.type==="assessment"?`<span class="tmx-open">To do</span>`:"";attrs+=` data-act="tstart2"`}}
+ else attrs+=` data-act="topen2" data-v="${it.type==="video"?"watch":"book"}"`;
+ const extra=it.a?`<span>${it.n} questions</span>`:it.intro?`<span>${esc(it.intro)}</span>`:"";
+ return `<${tag} ${attrs} class="tmx-card"><span class="tmx-thumb">${cover}</span><span class="tmx-body"><span class="tmx-tag">${ti(ic,15)}${lab}</span><b class="tmx-title">${esc(it.title)}</b></span><span class="tmx-meta"><span>Department: ${esc(me.department||"B.A. Tamil")}</span><span>Medium: English</span>${it.skill?`<span>Skill: ${esc(it.skill)}</span>`:""}${extra}${status}</span></${tag}>`}
+const tmSearch=(q,t)=>`<form data-form="tsearch" class="tmx-search" role="search"><span class="tmx-radios"><label><input type="radio" name="t" value="all" ${t!=="video"?"checked":""}> All</label><label><input type="radio" name="t" value="video" ${t==="video"?"checked":""}> Video</label></span><span class="box">${ti("search",18)}<input type="search" name="q" value="${esc(q||"")}" placeholder="Type your search query" aria-label="Search"><button class="go">Search</button></span></form>`;
+async function tamilHome2(){
+ const st=await tmLoad(),me=st.student||{},items=tmItems(st),A=st.activities;
+ const cnt=k=>items.filter(i=>i.type===k).length;
+ const pend=A.filter(a=>a.purpose==="tamil_assessment"&&!tmDone(a).length).length,sv=lgSaved();
+ const chip=(k,l,ic,c,n)=>`<button type="button" class="tmx-chip ${c}" data-act="tgo" data-k="${k}"><i>${ti(ic,26)}</i><span>${l}</span>${n!=null?`<em>${n}</em>`:""}</button>`;
+ const skills=[...new Set(items.map(i=>i.skill).filter(Boolean))];
+ const recent=[...items].sort((a,b)=>String(b.created_at||"").localeCompare(String(a.created_at||""))).slice(0,6);
+ return `${sv?`<div class="card lg-resume"><div><div class="eyebrow">YOUR QUIZ IS STILL ON</div><h3>${esc(sv.title||"Live quiz")}</h3></div><button type="button" class="primary big-btn" data-act="lgresume">Resume quiz →</button></div>`:""}
+ <section class="tmx-hello"><div><h2>Hi ${esc(profile?.full_name||"there")}</h2><p class="tmx-pref">Your details ${ti("info",14)}</p><p class="tmx-det"><span>Roll no: <b>${esc(me.roll_no||"-")}</b></span><span>Department: <b>${esc(me.department||"-")}</b></span><span>Year: <b>${me.year?tmYr(me.year):"-"}</b></span></p></div><button type="button" class="tmx-pill" data-act="tgo" data-k="profile">My profile</button></section>
+ ${pend?`<p class="tmx-note">${ti("check",18)} You have <b>${pend}</b> assessment${pend>1?"s":""} still to do.</p>`:""}
+ ${tmSearch("","all")}
+ <section class="tmx-sec"><div class="tmx-h"><h3>Browse by type</h3><button type="button" class="tmx-more" data-act="tgo" data-k="tall">View all</button></div>
+  <div class="tmx-chips">${chip("tflip","Flipbooks","book","c1",cnt("flipbook"))}${chip("tvideo","Videos","video","c2",cnt("video"))}${chip("tassess","Assessments","check","c3",cnt("assessment"))}${chip("tquiz","Quizzes","quiz","c4",cnt("quiz"))}${chip("tlive","Live quiz","live","c5",null)}</div></section>
+ ${skills.length?`<section class="tmx-sec"><div class="tmx-h"><h3>Browse by skill</h3></div><div class="tmx-chips">${skills.map((s,i)=>`<button type="button" class="tmx-chip ${["c5","c3","c6","c1","c2","c4"][i%6]}" data-act="tskill" data-v="${esc(s)}"><i>${ti("doc",26)}</i><span>${esc(s)}</span></button>`).join("")}</div></section>`:""}
+ <section class="tmx-sec"><div class="tmx-h"><h3>${ti("book",22)} Recently added <span class="tmx-count">${items.length}</span></h3><button type="button" class="tmx-more" data-act="tgo" data-k="tall">View all</button></div>
+  <div class="tmx-cards">${recent.map(i=>tmCard(i,me)).join("")||'<div class="empty">Nothing added yet. Your professor will add flipbooks, videos and quizzes here.</div>'}</div></section>`}
+async function tmListPage(types,title,lead){
+ const r=R(),st=await tmLoad(),me=st.student||{};let items=tmItems(st).filter(i=>types.includes(i.type));
+ const f=r.t&&r.t!=="all"?r.t:null,sk=r.skill||null,q=(r.q||"").trim().toLowerCase();
+ if(types.length>1){if(f)items=items.filter(i=>i.type===f);if(sk)items=items.filter(i=>i.skill===sk);if(q)items=items.filter(i=>`${i.title} ${i.intro||""} ${i.skill||""}`.toLowerCase().includes(q))}
+ const all=tmItems(st),skills=[...new Set(all.map(i=>i.skill).filter(Boolean))];
+ const fb=(k,v,l,on)=>`<button type="button" data-act="tfilt" data-f="${k}" data-v="${esc(v)}" class="${on?"on":""}">${l}</button>`;
+ const filters=types.length>1?`${tmSearch(r.q,f==="video"?"video":"all")}<div class="tmx-filter">${fb("t","all","All",!f)}${Object.entries(TT).map(([k,v])=>fb("t",k,v[0]+"s",f===k)).join("")}</div>${skills.length?`<div class="tmx-filter tmx-skills"><span>Skill:</span>${fb("skill","","Any",!sk)}${skills.map(s=>fb("skill",s,esc(s),sk===s)).join("")}</div>`:""}`:"";
+ return `<div class="tmx-top"><h2>${title}</h2><p>${lead}</p></div>${filters}<section class="tmx-sec"><div class="tmx-cards">${items.map(i=>tmCard(i,me)).join("")||`<div class="empty">${q||f||sk?"Nothing matches. Try another word or filter.":"Nothing here yet. Your professor will add it."}</div>`}</div></section>`}
+const tamilAll=()=>tmListPage(["flipbook","video","assessment","quiz"],"All learning material","Flipbooks, videos, assessments and quizzes in general English.");
+const tamilFlip2=()=>R().view==="book"?tamilFlip():tmListPage(["flipbook"],"Flipbooks","Open a book and turn the pages. Swipe, or use the arrows.");
+const tamilVideo2=()=>R().view==="watch"?tamilVideo():tmListPage(["video"],"Videos","Short lessons to watch at your own pace.");
+const tamilActs2=p=>R().view==="run"?RUN.page():p==="tamil_assessment"?tmListPage(["assessment"],"Assessments","Each assessment can be taken once. Answer every question, then submit to see your score."):tmListPage(["quiz"],"Quizzes","Practise as often as you like. After each question you see the right answer and an explanation.");
+const tmWrap=f=>async()=>{const h=await f();return S.page==="app"&&role()==="tamil"?tmShell(h):h};
+const _profileTAB19=TAB.profile;
+Object.assign(TAB,{thome:tmWrap(tamilHome2),tall:tmWrap(tamilAll),tflip:tmWrap(tamilFlip2),tvideo:tmWrap(tamilVideo2),tassess:tmWrap(()=>tamilActs2("tamil_assessment")),tquiz:tmWrap(()=>tamilActs2("tamil_quiz")),tlive:tmWrap(tamilLive),profile:tmWrap(_profileTAB19)});
+Object.assign(ACT,{
+ topen2(el){RUN.st=null;S.tab=el.dataset.t;S.r={view:el.dataset.v,id:el.dataset.id};buildNav();render();window.scrollTo(0,0)},
+ async tstart2(el){if(S.tab!==el.dataset.t){S.tab=el.dataset.t;S.r=null;buildNav()}await ACT.tstart(el);window.scrollTo(0,0)},
+ tskill(el){RUN.st=null;S.tab="tall";S.r={skill:el.dataset.v};buildNav();render();window.scrollTo(0,0)},
+ tfilt(el){const r={...R()};r[el.dataset.f]=el.dataset.v||undefined;setR(r)}});
+FORM.tsearch=(f,d)=>{RUN.st=null;S.tab="tall";S.r={q:String(d.get("q")||"").trim(),t:d.get("t")==="video"?"video":undefined};buildNav();render();window.scrollTo(0,0)};
+const _buildNav19b=buildNav;buildNav=function(){_buildNav19b();document.body.classList.toggle("tm-theme",!!user&&role()==="tamil")};
+
 (async function init(){
  if(!db){$("app").innerHTML='<div class="notice">Could not load the Supabase library. Check your internet connection.</div>';return}
  try{await loadUser()}catch(e){console.error(e)}

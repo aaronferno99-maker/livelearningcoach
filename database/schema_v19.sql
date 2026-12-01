@@ -222,9 +222,9 @@ begin
     'activities',coalesce((select json_agg(json_build_object('id',a.id,'kind',a.kind,'purpose',a.purpose,'title',a.title,'skill',a.skill,'segment',a.segment,'intro',a.intro,
         'n',jsonb_array_length(a.questions),
         'attempts',coalesce((select json_agg(json_build_object('id',t.id,'context',t.context,'status',t.status,'attempt_no',t.attempt_no,'score',t.score,'total',t.total,'pct',t.pct,
-            'finished_at',t.finished_at) order by t.started_at) from public.activity_attempts t where t.activity_id=a.id and t.student_id=me),'[]'::json))
+            'finished_at',t.finished_at) order by t.started_at) from public.activity_attempts t where t.activity_id=a.id and t.student_id=me),'[]'::json),'created_at',a.created_at)
         order by a.sort,a.created_at) from public.activities a where a.status='published' and a.purpose in ('tamil_assessment','tamil_quiz')),'[]'::json),
-    'media',coalesce((select json_agg(json_build_object('id',m.id,'section',m.section,'title',m.title,'intro',m.intro,'url',m.url,'storage_path',m.storage_path) order by m.sort,m.created_at)
+    'media',coalesce((select json_agg(json_build_object('id',m.id,'section',m.section,'title',m.title,'intro',m.intro,'url',m.url,'storage_path',m.storage_path,'created_at',m.created_at) order by m.sort,m.created_at)
         from public.tamil_media m where m.status='published'),'[]'::json));
 end $$;
 
