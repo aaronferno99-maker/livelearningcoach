@@ -3099,7 +3099,8 @@ function bkBlock(b,base,H,vmap){
   case "say":return `<p class="bk-say"><b class="bk-who bk-${b.who==="Manager"?"m":"s"}">${esc(b.who)}</b> ${esc(b.x)}</p>`;
   case "img":return `<figure class="bk-fig"><img src="${base}${b.src}" width="${b.w}" height="${b.h}" alt="${esc(b.cap||"")}" style="max-height:${Math.round(H*.36)}px">${b.cap?`<figcaption>${esc(b.cap)}</figcaption>`:""}</figure>`;
   case "ul":case "ol":return `<${b.t} class="bk-list">${b.items.map(i=>`<li>${i}</li>`).join("")}</${b.t}>`;
-  case "table":return `<table class="bk-tab"><thead><tr>${b.head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${b.rows.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  case "table":{const tick=b.head.map((h,i)=>i>0&&b.rows.every(r=>String(r[i]||"").trim().length<=2));
+   return `<table class="bk-tab"><thead><tr>${b.head.map((h,i)=>`<th${tick[i]?' class="bk-tick"':""}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${b.rows.map(r=>`<tr>${r.map((c,i)=>`<td${tick[i]?' class="bk-tick"':""}>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table>`}
   case "vocab":{const v=vmap[String(b.w).toLowerCase()];return `<div class="bk-voc">${v?`<button type="button" class="vw vw-head" data-act="vw" data-id="${v.id}">${esc(b.w)}</button>`:`<b>${esc(b.w)}</b>`}${v&&v.ipa?`<span class="bk-ipa">${esc(v.ipa)}</span>`:""}<span>${esc(b.m)}</span><i>${esc(b.e)}</i></div>`}
   default:return `<p>${b.h||esc(b.x||"")}</p>`}}
 function bkPaginate(book,W,H,base,unit){

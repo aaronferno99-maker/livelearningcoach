@@ -989,3 +989,11 @@ button.tmc:hover{border-color:#c9c4ff;box-shadow:0 6px 16px rgba(25,33,58,.06)}
 .bk-stage .stf__parent{touch-action:none}
 .fmt-form input,.fmt-form textarea{width:100%;min-width:0;max-width:100%}
 .fd-t th{color:#222;font-size:13px;text-transform:none;letter-spacing:0;background:none;border:0}.fd-t td{border:0}
+/* book tables wrap inside the page (the site's tables do not wrap) */
+.bk-tab{table-layout:auto;max-width:100%}
+.bk-tab th,.bk-tab td{white-space:normal;overflow-wrap:break-word;word-break:normal;hyphens:auto;text-transform:none;letter-spacing:0;font-size:1em;color:inherit;line-height:1.35}
+.bk-tab th{font-weight:700;color:#3f3591}
+.bk-tab td.bk-tick,.bk-tab th.bk-tick{text-align:center;width:1%;padding-left:.25em;padding-right:.25em}
+.bk-tab th.bk-tick{font-size:.8em}
+.fd-t th,.fd-t td{white-space:normal}
+.bk-tab th{hyphens:manual;-webkit-hyphens:manual}.bk-tab th.bk-tick{min-width:3.2em}
