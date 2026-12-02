@@ -2767,11 +2767,11 @@ TT.task=["Task","pencil","ttasks","c6"];
 if(!TMNAV.some(x=>x[0]==="tunits")){TMNAV.splice(2,0,["tunits","Units","layers"]);TMNAV.splice(TMNAV.findIndex(x=>x[0]==="tquiz")+1,0,["ttasks","Tasks","pencil"])}
 TABS.tamil=TMNAV.map(x=>[x[0],x[1]]);
 const LEVELS=[["Read","Read the text","Start here: the model text, with words and expressions to learn.","book"],
- ["Vocabulary","Vocabulary","Learn and use professional words and expressions.","doc"],
+ ["Vocabulary","Vocabulary","Learn and use the words and expressions of the unit.","doc"],
  ["K1","K1 Remembering","Recall facts from the text.","quiz"],["K2","K2 Understanding","Explain the ideas in your own words.","quiz"],
- ["K3","K3 Applying","Use what you learnt to write workplace documents.","pencil"],["K4","K4 Analysing","Look closely at how texts and ideas are built.","pencil"],
+ ["K3","K3 Applying","Use what you learnt in your own writing and speaking.","pencil"],["K4","K4 Analysing","Look closely at how texts and ideas are built.","pencil"],
  ["K5","K5 Evaluating","Judge, justify and suggest improvements.","pencil"],["Unit test","Unit test","One attempt. See how much you remember.","check"],
- ["Practical","Practical activities","Workplace practice, alone, in pairs and in groups.","flag"],["Reflection","Reflection","Look back on what you can do now.","user"]];
+ ["Practical","Practical activities","Practice alone, in pairs and in groups.","flag"],["Reflection","Reflection","Look back on what you can do now.","user"]];
 const LV=Object.fromEntries(LEVELS.map(l=>[l[0],l]));
 const tmLevelOf=i=>i.level||((i.type==="flipbook"||i.type==="video")?"Read":null);
 function tmTaskState(k){const r=k.response;return !r?"new":r.status}
@@ -2983,7 +2983,7 @@ TI.mic='<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 001
 TI.ra='<path d="M4 14v-2a8 8 0 0116 0v2"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/>';
 TI.toc='<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>';
 TI.eye='<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
-if(!LEVELS.some(l=>l[0]==="K6")){LEVELS.splice(LEVELS.findIndex(l=>l[0]==="K5")+1,0,["K6","K6 Creating","Create your own workplace documents in the correct format.","pencil"]);LV.K6=LEVELS.find(l=>l[0]==="K6")}
+if(!LEVELS.some(l=>l[0]==="K6")){LEVELS.splice(LEVELS.findIndex(l=>l[0]==="K5")+1,0,["K6","K6 Creating","Create your own documents in the correct format.","pencil"]);LV.K6=LEVELS.find(l=>l[0]==="K6")}
 const TT6={flipbook:"c1",video:"c2",assessment:"c3",quiz:"c4",task:"c6"};
 
 /* ---------- items and cards (compact) ---------- */
@@ -3100,7 +3100,7 @@ function bkBlock(b,base,H,vmap){
   case "h1":return `<h1 class="bk-h1"${hid}>${esc(b.x)}</h1>`;
   case "h2":return `<h2 class="bk-h2"${hid}>${esc(b.x)}</h2>`;
   case "h3":return `<h3 class="bk-h3"${hid}>${esc(b.x)}</h3>`;
-  case "say":return b.cont?`<p class="bk-say bk-cont">${esc(b.x)}</p>`:`<p class="bk-say"><b class="bk-who bk-${b.who==="Manager"?"m":"s"}">${esc(b.who)}</b> ${esc(b.x)}</p>`;
+  case "say":return b.cont?`<p class="bk-say bk-cont">${esc(b.x)}</p>`:`<p class="bk-say"><b class="bk-who bk-${b.c!=null?"c"+(b.c%6):b.who==="Manager"?"m":"s"}">${esc(b.who)}</b> ${esc(b.x)}</p>`;
   case "img":{const mw=(BK.W||400)-2*bkPad(BK.W||400),k=Math.min(mw/b.w,H*.34/b.h,1),iw=Math.floor(b.w*k),ih=Math.floor(b.h*k); /* exact size, so the page is measured right before the picture loads */
    return `<figure class="bk-fig"><img src="${base}${b.src}" width="${iw}" height="${ih}" alt="${esc(b.cap||"")}" style="width:${iw}px;height:${ih}px;max-width:100%">${b.cap?`<figcaption>${esc(b.cap)}</figcaption>`:""}</figure>`}
   case "ul":case "ol":return `<${b.t} class="bk-list"${b.t==="ol"&&b.start>1?` start="${b.start}"`:""}>${b.items.map(i=>`<li>${i}</li>`).join("")}</${b.t}>`;

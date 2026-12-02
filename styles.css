@@ -1182,3 +1182,7 @@ button.tmc:hover{border-color:#c9c4ff;box-shadow:0 6px 16px rgba(25,33,58,.06)}
 .cf-type input{width:18px;height:18px;flex:none;margin-top:2px}.cf-type small{display:block;color:var(--muted);font-weight:400}
 .cf-itemf:not(.is-write) .cf-write-only{display:none!important}
 .cf-itemf.is-write .cf-mcq-only{display:none!important}
+
+/* v23: dialogue speakers in Units II-V (up to six voices) */
+.bk-c0{background:#ebe8ff;color:#3f3591}.bk-c1{background:#e1f5f1;color:#0d7d71}.bk-c2{background:#fdecdf;color:#9a4b12}
+.bk-c3{background:#e4f0fb;color:#1f5d93}.bk-c4{background:#fbe6ee;color:#982c55}.bk-c5{background:#eef3dc;color:#56701a}
