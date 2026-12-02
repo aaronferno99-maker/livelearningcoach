@@ -903,7 +903,7 @@ render=async function(){
   navKey=key}
  await _render0();
  const a=$("app");
- if(a&&navDepth>0&&!a.querySelector(".backbtn")&&!["home"].includes(S.page)&&!lgPlaying()){const b=document.createElement("button");b.className="backbtn";b.type="button";b.dataset.act="back";b.innerHTML='<span aria-hidden="true">←</span> Back';a.prepend(b)}
+ if(a&&navDepth>0&&!a.querySelector(".backbtn")&&(S.page==="app"?!!((S.r&&Object.keys(S.r).length)||S.video):!["home","about","purpose","framework","portfolio","contact","portals","join","copyright"].includes(S.page))&&!lgPlaying()){const b=document.createElement("button");b.className="backbtn";b.type="button";b.dataset.act="back";b.innerHTML='<span aria-hidden="true">←</span> Back';a.prepend(b)}
 };
 addEventListener("popstate",e=>{const st=e.state?.llc;if(!st)return;
  if(lgPlaying()){history.pushState({llc:navSnap(),d:navDepth},"");toast("You are still in the quiz. To go, press “Leave quiz” at the bottom.");return}
@@ -2350,7 +2350,7 @@ function cbStart(){const w=$("chatbotWidget"),wrap=w?.querySelector(".chatbot-to
  /* on phones the open chat fills the screen, so the round button steps aside */
  new MutationObserver(()=>w.classList.toggle("cb-open",$("chatbotPanel").classList.contains("is-open"))).observe($("chatbotPanel"),{attributes:true,attributeFilter:["class"]});
  addEventListener("resize",cbApply);cbApply()}
-(function(){const go=()=>{try{moodStart()}catch(e){console.warn(e)}try{cbStart()}catch(e){console.warn(e)}};document.readyState==="loading"?document.addEventListener("DOMContentLoaded",go):go()})();
+(function(){const go=()=>{try{cbStart()}catch(e){console.warn(e)}};document.readyState==="loading"?document.addEventListener("DOMContentLoaded",go):go()})();
 /* phones: when signed in, "Sign out" lives in the menu so the site name fits */
 (function(){const go=()=>{const h=document.querySelector("header"),a=$("authBtn"),n=$("nav");if(!h||!a||!n)return;
  const mq=matchMedia("(max-width:600px)");const sync=()=>{const inn=/out/i.test(a.textContent);h.classList.toggle("signed-in",inn);let s=n.querySelector(".nav-signout");

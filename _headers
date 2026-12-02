@@ -9,3 +9,9 @@
 
 /index.html
   Cache-Control: no-cache
+
+/glass.css
+  Cache-Control: no-cache
+
+/glass.js
+  Cache-Control: no-cache
