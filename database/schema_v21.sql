@@ -10,6 +10,9 @@
 alter table public.activities drop constraint if exists activities_purpose_check;
 alter table public.activities add constraint activities_purpose_check check(purpose in ('anxiety','pre_questionnaire','pretest','intervention','posttest','post_questionnaire','practice','live','general','tamil_assessment','tamil_quiz','tamil_cefr'));
 alter table public.tamil_students add column if not exists cefr_consent_at timestamptz;
+alter table public.activities add column if not exists cefr_skill text;           -- which skill a level test checks; null = all four
+alter table public.activities drop constraint if exists activities_cefr_skill_check;
+alter table public.activities add constraint activities_cefr_skill_check check(cefr_skill is null or cefr_skill in ('grammar','vocabulary','reading','listening'));
 
 create table if not exists public.tamil_cefr_settings(
   id int primary key default 1 check(id=1),
@@ -94,6 +97,7 @@ begin
         if not cs.post_open then raise exception 'The level test (post-test) is not open yet'; end if;
         if not exists(select 1 from public.activity_attempts where student_id=me and activity_id=cs.pre_form and status='done') then raise exception 'Take the level pre-test first'; end if;
       else raise exception 'This level test is not in use'; end if;
+      if jsonb_array_length(a.questions)=0 then raise exception 'This level test has no questions yet'; end if;
       if (select cefr_consent_at from public.tamil_students where user_id=me) is null then raise exception 'Please read the information and agree before the test'; end if;
     end if;
     select * into t from public.activity_attempts where student_id=me and activity_id=a.id and context='' and status='open' order by attempt_no desc limit 1;
@@ -165,13 +169,13 @@ declare me uuid:=auth.uid(); cs public.tamil_cefr_settings;
 begin
   if coalesce(public.auth_role(),'') not in ('tamil','teacher','researcher') then raise exception 'This is only for the Tamil students'' portal'; end if;
   select * into cs from public.tamil_cefr_settings where id=1;
-  select json_build_object('id',a.id,'title',a.title,'intro',a.intro,'n',jsonb_array_length(a.questions),
+  select json_build_object('id',a.id,'title',a.title,'intro',a.intro,'skill',a.cefr_skill,'n',jsonb_array_length(a.questions),
      'status',coalesce((select t.status from public.activity_attempts t where t.activity_id=a.id and t.student_id=me order by t.attempt_no desc limit 1),'none'),
      'finished_at',(select t.finished_at from public.activity_attempts t where t.activity_id=a.id and t.student_id=me and t.status='done' limit 1),
      'level',case when cs.show_level then (select t.detail->>'cefr' from public.activity_attempts t where t.activity_id=a.id and t.student_id=me and t.status='done' limit 1) end,
      'skills',case when cs.show_level then (select t.detail->'cefr_skill' from public.activity_attempts t where t.activity_id=a.id and t.student_id=me and t.status='done' limit 1) end)
     into f_one from public.activities a where a.id=cs.pre_form and a.status='published';
-  select json_build_object('id',a.id,'title',a.title,'intro',a.intro,'n',jsonb_array_length(a.questions),
+  select json_build_object('id',a.id,'title',a.title,'intro',a.intro,'skill',a.cefr_skill,'n',jsonb_array_length(a.questions),
      'status',coalesce((select t.status from public.activity_attempts t where t.activity_id=a.id and t.student_id=me order by t.attempt_no desc limit 1),'none'),
      'finished_at',(select t.finished_at from public.activity_attempts t where t.activity_id=a.id and t.student_id=me and t.status='done' limit 1),
      'level',case when cs.show_level then (select t.detail->>'cefr' from public.activity_attempts t where t.activity_id=a.id and t.student_id=me and t.status='done' limit 1) end,
@@ -188,8 +192,8 @@ begin
   if not public.is_instructor() then raise exception 'Only the researcher or a professor can see this'; end if;
   select * into cs from public.tamil_cefr_settings where id=1;
   return json_build_object('settings',row_to_json(cs),
-    'forms',coalesce((select json_agg(json_build_object('id',a.id,'title',a.title,'status',a.status,'questions',a.questions,'keys',k.keys,
-        'taken',(select count(*) from public.activity_attempts t where t.activity_id=a.id and t.status='done')) order by a.title)
+    'forms',coalesce((select json_agg(json_build_object('id',a.id,'title',a.title,'status',a.status,'skill',a.cefr_skill,'intro',a.intro,'questions',a.questions,'keys',k.keys,
+        'taken',(select count(*) from public.activity_attempts t where t.activity_id=a.id and t.status='done')) order by a.created_at)
       from public.activities a left join public.activity_keys k on k.activity_id=a.id where a.purpose='tamil_cefr'),'[]'::json),
     'students',coalesce((select json_agg(json_build_object('id',p.id,'name',p.full_name,'roll',s.roll_no,'dept',s.department,'year',s.year,'consent',s.cefr_consent_at,
         'pre',(select json_build_object('score',t.score,'total',t.total,'pct',t.pct,'detail',t.detail,'answers',t.answers,'at',t.finished_at) from public.activity_attempts t where t.activity_id=cs.pre_form and t.student_id=p.id and t.status='done' limit 1),
@@ -208,24 +212,118 @@ begin
   return n;
 end $$;
 
--- change one question. Before anyone has taken the form, everything can change. Afterwards only the answer key,
--- the level and the skill can change (the wording students saw stays as it was); every attempt is then re-marked.
-create or replace function public.tamil_cefr_save_item(p_activity uuid,p_idx int,p_q jsonb,p_k jsonb) returns int language plpgsql security definer set search_path=public as $$
-declare a public.activities; oldq jsonb; taken boolean; n int:=0;
+-- shared checks for one question
+create or replace function public.tamil_cefr_check(p_q jsonb,p_k jsonb) returns void language plpgsql immutable as $$
+begin
+  if coalesce(p_q->>'level','') not in ('A1','A2','B1','B2','C1','C2') then raise exception 'Every question needs a CEFR level (A1 to C2)'; end if;
+  if coalesce(p_q->>'skill','') not in ('grammar','vocabulary','reading','listening') then raise exception 'Every question needs a skill: grammar, vocabulary, reading or listening'; end if;
+  if coalesce(trim(p_q->>'q'),'')='' then raise exception 'A question has no text'; end if;
+  if jsonb_typeof(p_q->'options')<>'array' or jsonb_array_length(p_q->'options')<2 then raise exception 'Every question needs at least two options'; end if;
+  if coalesce((p_k->>'answer')::int,-1) not between 0 and jsonb_array_length(p_q->'options')-1 then raise exception 'Every question needs its correct option'; end if;
+end $$;
+
+-- create a level test, or change its title, introduction and the skill it checks
+create or replace function public.tamil_cefr_form(p_id uuid,p_title text,p_skill text,p_intro text,p_drop_other boolean default false) returns uuid language plpgsql security definer set search_path=public as $$
+declare a public.activities; sk text:=nullif(p_skill,''); keep int[]; qs jsonb:='[]'::jsonb; ks jsonb:='[]'::jsonb; oldk jsonb; i int;
+begin
+  if not public.is_instructor() then raise exception 'Only the researcher or a professor can set up the level test'; end if;
+  if coalesce(trim(p_title),'')='' then raise exception 'Give the test a title'; end if;
+  if p_id is null then
+    insert into public.activities(kind,purpose,title,intro,questions,status,sort,created_by,cefr_skill)
+      values('quiz','tamil_cefr',trim(p_title),nullif(trim(p_intro),''),'[]'::jsonb,'published',9,auth.uid(),sk) returning * into a;
+    insert into public.activity_keys(activity_id,keys) values(a.id,'[]'::jsonb);
+    return a.id;
+  end if;
+  select * into a from public.activities where id=p_id and purpose='tamil_cefr'; if not found then raise exception 'Test not found'; end if;
+  if sk is not distinct from a.cefr_skill then null;
+  elsif exists(select 1 from public.activity_attempts where activity_id=a.id) then raise exception 'Students have already taken this test, so the skill it checks cannot change';
+  elsif sk is not null and exists(select 1 from jsonb_array_elements(a.questions) q where q->>'skill'<>sk) then
+    if not p_drop_other then raise exception 'This test has questions on other skills. Remove them first, or keep "All four skills".'; end if;
+    select keys into oldk from public.activity_keys where activity_id=a.id;
+    for i in 0..jsonb_array_length(a.questions)-1 loop
+      if a.questions->i->>'skill'=sk then qs:=qs||jsonb_build_array(a.questions->i); ks:=ks||jsonb_build_array(oldk->i); end if;
+    end loop;
+    update public.activities set questions=qs where id=a.id; update public.activity_keys set keys=ks where activity_id=a.id;
+  end if;
+  update public.activities set title=trim(p_title),intro=nullif(trim(p_intro),''),cefr_skill=sk,updated_at=now() where id=a.id;
+  return a.id;
+end $$;
+
+-- replace all the questions of a test (from a CSV file or the sample questions). Only before anyone has taken it.
+create or replace function public.tamil_cefr_import(p_activity uuid,p_qs jsonb,p_ks jsonb) returns int language plpgsql security definer set search_path=public as $$
+declare a public.activities; i int; qs jsonb:='[]'::jsonb; q jsonb;
 begin
   if not public.is_instructor() then raise exception 'Only the researcher or a professor can edit the test'; end if;
   select * into a from public.activities where id=p_activity and purpose='tamil_cefr'; if not found then raise exception 'Test not found'; end if;
-  if p_idx<0 or p_idx>=jsonb_array_length(a.questions) then raise exception 'Bad question number'; end if;
-  if coalesce(p_q->>'level','') not in ('A1','A2','B1','B2','C1','C2') then raise exception 'Choose a CEFR level (A1 to C2)'; end if;
-  if jsonb_typeof(p_q->'options')<>'array' or jsonb_array_length(p_q->'options')<2 then raise exception 'Give at least two options'; end if;
-  if (p_k->>'answer')::int not between 0 and jsonb_array_length(p_q->'options')-1 then raise exception 'Choose the correct option'; end if;
-  oldq:=a.questions->p_idx;
+  if exists(select 1 from public.activity_attempts where activity_id=a.id) then raise exception 'Students have already taken this test, so its questions are locked. Make a new test instead.'; end if;
+  if jsonb_typeof(p_qs)<>'array' or jsonb_typeof(p_ks)<>'array' or jsonb_array_length(p_qs)<>jsonb_array_length(p_ks) then raise exception 'Questions and answers do not match'; end if;
+  for i in 0..jsonb_array_length(p_qs)-1 loop
+    q:=p_qs->i||jsonb_build_object('type','mcq');
+    if a.cefr_skill is not null and q->>'skill'<>a.cefr_skill then raise exception 'Question % is %, but this test checks only %',i+1,q->>'skill',a.cefr_skill; end if;
+    perform public.tamil_cefr_check(q,p_ks->i); qs:=qs||jsonb_build_array(q);
+  end loop;
+  update public.activities set questions=qs,updated_at=now() where id=a.id;
+  update public.activity_keys set keys=p_ks where activity_id=a.id;
+  return jsonb_array_length(qs);
+end $$;
+
+-- add (p_idx = -1) or change one question. A new question goes after the last question of its level, so the test runs from easy to hard.
+-- After students have taken the test only the answer key, the level and the skill can change; every attempt is then re-marked.
+create or replace function public.tamil_cefr_save_item(p_activity uuid,p_idx int,p_q jsonb,p_k jsonb) returns int language plpgsql security definer set search_path=public as $$
+declare a public.activities; oldq jsonb; taken boolean; n int:=0; q jsonb:=p_q||jsonb_build_object('type','mcq'); pos int:=0; lv text[]:=array['A1','A2','B1','B2','C1','C2']; i int;
+begin
+  if not public.is_instructor() then raise exception 'Only the researcher or a professor can edit the test'; end if;
+  select * into a from public.activities where id=p_activity and purpose='tamil_cefr'; if not found then raise exception 'Test not found'; end if;
+  if a.cefr_skill is not null then q:=q||jsonb_build_object('skill',a.cefr_skill); end if;
+  perform public.tamil_cefr_check(q,p_k);
   taken:=exists(select 1 from public.activity_attempts where activity_id=a.id);
-  if taken and (oldq-'level'-'skill'-'point')<>(p_q-'level'-'skill'-'point') then
-    raise exception 'Students have already taken this form, so the wording and options are locked. You can still correct the answer, the level and the skill.';
+  if p_idx=-1 then
+    if taken then raise exception 'Students have already taken this test, so no questions can be added. Make a new test instead.'; end if;
+    for i in 0..jsonb_array_length(a.questions)-1 loop
+      if array_position(lv,a.questions->i->>'level')<=array_position(lv,q->>'level') then pos:=i+1; end if;
+    end loop;
+    update public.activities set questions=jsonb_insert(questions,array[pos::text],q),updated_at=now() where id=a.id;
+    update public.activity_keys set keys=jsonb_insert(keys,array[pos::text],p_k) where activity_id=a.id;
+    return 0;
   end if;
-  update public.activities set questions=jsonb_set(questions,array[p_idx::text],p_q),updated_at=now() where id=a.id;
+  if p_idx<0 or p_idx>=jsonb_array_length(a.questions) then raise exception 'Bad question number'; end if;
+  oldq:=a.questions->p_idx;
+  if taken and (oldq-'level'-'skill'-'point'-'type')<>(q-'level'-'skill'-'point'-'type') then
+    raise exception 'Students have already taken this test, so the wording and options are locked. You can still correct the answer, the level and the skill.';
+  end if;
+  update public.activities set questions=jsonb_set(questions,array[p_idx::text],q),updated_at=now() where id=a.id;
   update public.activity_keys set keys=jsonb_set(keys,array[p_idx::text],p_k) where activity_id=a.id;
   if taken then select public.tamil_cefr_regrade() into n; end if;
   return n;
+end $$;
+
+create or replace function public.tamil_cefr_delete_item(p_activity uuid,p_idx int) returns void language plpgsql security definer set search_path=public as $$
+declare a public.activities;
+begin
+  if not public.is_instructor() then raise exception 'Only the researcher or a professor can edit the test'; end if;
+  select * into a from public.activities where id=p_activity and purpose='tamil_cefr'; if not found then raise exception 'Test not found'; end if;
+  if exists(select 1 from public.activity_attempts where activity_id=a.id) then raise exception 'Students have already taken this test, so its questions cannot be removed'; end if;
+  update public.activities set questions=questions-p_idx,updated_at=now() where id=a.id;
+  update public.activity_keys set keys=keys-p_idx where activity_id=a.id;
+end $$;
+
+create or replace function public.tamil_cefr_delete_form(p_activity uuid) returns void language plpgsql security definer set search_path=public as $$
+begin
+  if not public.is_instructor() then raise exception 'Not allowed'; end if;
+  if exists(select 1 from public.activity_attempts where activity_id=p_activity) then raise exception 'Students have already taken this test, so it cannot be deleted'; end if;
+  delete from public.activities where id=p_activity and purpose='tamil_cefr';
+end $$;
+
+-- copy questions from another level test (e.g. the sample questions) into an empty test; only questions of the skill the test checks are copied
+create or replace function public.tamil_cefr_copy(p_from uuid,p_to uuid) returns int language plpgsql security definer set search_path=public as $$
+declare f public.activities; t public.activities; fk jsonb; qs jsonb:='[]'::jsonb; ks jsonb:='[]'::jsonb; i int;
+begin
+  if not public.is_instructor() then raise exception 'Not allowed'; end if;
+  select * into f from public.activities where id=p_from and purpose='tamil_cefr'; select * into t from public.activities where id=p_to and purpose='tamil_cefr';
+  if f.id is null or t.id is null then raise exception 'Test not found'; end if;
+  select keys into fk from public.activity_keys where activity_id=f.id;
+  for i in 0..jsonb_array_length(f.questions)-1 loop
+    if t.cefr_skill is null or f.questions->i->>'skill'=t.cefr_skill then qs:=qs||jsonb_build_array(f.questions->i); ks:=ks||jsonb_build_array(fk->i); end if;
+  end loop;
+  return public.tamil_cefr_import(t.id,qs,ks);
 end $$;

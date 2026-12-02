@@ -121,23 +121,32 @@ def build(form, texts, idx):
 
 def lit(v): return "'" + json.dumps(v, ensure_ascii=False).replace("'", "''") + "'::jsonb"
 
-out = ["""-- LIVE LANGUAGE COACH - CEFR level test, Forms A and B (Tamil Unit I pilot)
--- Run AFTER schema_v21.sql. Safe to run more than once: a form that already exists is left as it is.
--- Form A is set as the pre-test and Form B as the post-test (both closed until the researcher opens them).
-do $$ declare me uuid; fa uuid; fb uuid; begin
+out = ["""-- LIVE LANGUAGE COACH - CEFR level test (Tamil Unit I pilot)
+-- Run AFTER schema_v21.sql. Safe to run more than once: anything that already exists is left as it is.
+-- Creates:
+--   * "Level pre-test" and "Level post-test": EMPTY, set as the pre-test and post-test, both closed. The researcher adds the questions.
+--   * "Sample questions - Form A / Form B": 52 draft questions each, as drafts (students never see them). They can be copied
+--     into a test with "Use the sample questions" (only the questions of the skill that test checks are copied).
+do $$ declare me uuid; fa uuid; fb uuid; tp uuid; tq uuid; begin
   select id into me from public.profiles where role='researcher' order by created_at limit 1;"""]
 allrows = []
-for form, texts, idx, var, intro in (("A", A, 0, "fa", "Form A. 52 questions on grammar, vocabulary, reading and listening, from easy to hard. Choose the best answer for every question. For listening questions, press Play and listen carefully."),
-                                     ("B", B, 1, "fb", "Form B. 52 questions on grammar, vocabulary, reading and listening, from easy to hard. Choose the best answer for every question. For listening questions, press Play and listen carefully.")):
+for form, texts, idx, var in (("A", A, 0, "fa"), ("B", B, 1, "fb")):
     qs, ks, rows = build(form, texts, idx); allrows += rows
-    title = f"English level test (CEFR) - Form {form}"
+    title = f"Sample questions - Form {form}"
     out.append(f"""  select id into {var} from public.activities where purpose='tamil_cefr' and title='{title}';
   if {var} is null then
-    insert into public.activities(kind,purpose,title,skill,intro,questions,status,sort,created_by)
-      values('quiz','tamil_cefr','{title}',null,'{intro}',{lit(qs)},'published',{1 if form=='A' else 2},me) returning id into {var};
+    insert into public.activities(kind,purpose,title,intro,questions,status,sort,created_by)
+      values('quiz','tamil_cefr','{title}','Draft questions for review: grammar, vocabulary, reading and listening, A1 to C2.',{lit(qs)},'draft',{20 if form=='A' else 21},me) returning id into {var};
     insert into public.activity_keys(activity_id,keys) values({var},{lit(ks)});
   end if;""")
-out.append("""  update public.tamil_cefr_settings set pre_form=coalesce(pre_form,fa),post_form=coalesce(post_form,fb),updated_at=now() where id=1;
+for var, title, sort in (("tp", "Level pre-test", 1), ("tq", "Level post-test", 2)):
+    out.append(f"""  select id into {var} from public.activities where purpose='tamil_cefr' and title='{title}';
+  if {var} is null then
+    insert into public.activities(kind,purpose,title,intro,questions,status,sort,created_by)
+      values('quiz','tamil_cefr','{title}','Choose the best answer for every question. The questions start easy and get harder.','[]'::jsonb,'published',{sort},me) returning id into {var};
+    insert into public.activity_keys(activity_id,keys) values({var},'[]'::jsonb);
+  end if;""")
+out.append("""  update public.tamil_cefr_settings set pre_form=coalesce(pre_form,tp),post_form=coalesce(post_form,tq),updated_at=now() where id=1;
 end $$;
 """)
 open(os.path.join(ROOT, "database", "content_cefr.sql"), "w", encoding="utf-8").write("\n".join(out))
