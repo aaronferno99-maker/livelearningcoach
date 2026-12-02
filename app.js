@@ -2893,7 +2893,7 @@ Object.assign(ACT,{
  tksave(){tkSave(false)},
  async tksubmit(){if(!confirm("Submit this to your professor?"))return;await tkSave(true)},
  tunit(el){RUN.st=null;S.tab="tunits";S.r={view:"unit",id:el.dataset.v};buildNav();render();window.scrollTo(0,0)},
- tjump(el){const t=$(el.dataset.v);if(t)t.scrollIntoView({behavior:"smooth",block:"start"})}});
+ tjump(el){const t=$(el.dataset.v);if(t){if(t.tagName==="DETAILS"&&!t.open){t.open=true}t.scrollIntoView({behavior:"smooth",block:"start"})}}});
 Object.assign(TAB,{tunits:tmWrap(tamilUnits),ttasks:tmWrap(tamilTasks)});
 
 /* ---- researcher and professors: writing tasks ---- */
@@ -3416,7 +3416,7 @@ function cfHomeCard(){const c=TM.cefr;if(!c)return "";const pre=c.pre,post=c.pos
    <div class="cf-path">${cfBadge(p)}<small>before Unit I</small>${q?`<span class="cf-arrow">→</span>${cfBadge(q)}<small>after Unit I</small>`:""}</div>
    <p class="muted small">${esc(CEFR_INFO[q||p]?.[1]||"")}</p></div></section>`}
  return ""}
-TAB.thome=tmWrap(async()=>{const h=await tamilHome2();return cfHomeCard()+h});
+TAB.thome=tmWrap(async()=>{const h=await tamilHome2(),c=cfHomeCard();return (c.includes('data-act="cfstart"')?c:"")+h});
 
 /* ---------- student: information and agreement, then the test ---------- */
 async function cfOpen(id){await RUN.open({id},"",null);if(RUN.st){RUN.st.confDone=true;RUN.st.plays={}}window.scrollTo(0,0)}
@@ -3757,13 +3757,14 @@ async function tamilUnits(){
   const cnt=k=>{const S=L.filter(i=>tmLevelOf(i)===k),D=S.filter(i=>i.a||i.k);return D.length?`${D.filter(tmDoneItem).length}/${D.length}`:String(S.length)};
   const sec=l=>{const list=L.filter(i=>tmLevelOf(i)===l[0]),D=list.filter(i=>i.a||i.k),d=D.filter(tmDoneItem).length;
    const empty=l[0]==="Videos"?"No videos for this unit yet. Your teacher will add them here.":"Nothing here yet.";
-   return `<section class="tmu-sec" id="${tmLvKey(l[0])}"><div class="tmu-sh"><span class="tmc-ic ${l[0]==="Videos"?"c2":"c1"} tmu-si">${ti(l[3]||"book",16)}</span><div><h2>${esc(l[1])}</h2><p class="muted">${esc(l[2])}</p></div>${D.length?`<span class="tmc-st ${d===D.length?"ok":""}">${d}/${D.length}</span>`:""}</div>
-    <div class="tmc-list">${l[0]==="Vocabulary"?wordsCard:""}${list.map(tmCard).join("")||`<p class="muted small tmu-empty">${empty}</p>`}</div></section>`};
+   const id=tmLvKey(l[0]),open=TMU_OPEN.has(r.id+"|"+id),n=list.length+(l[0]==="Vocabulary"&&wordsCard?1:0);
+   return `<details class="tmu-sec tmu-fold" id="${id}" data-u="${esc(r.id)}"${open?" open":""}><summary class="tmu-sh"><span class="tmc-ic ${l[0]==="Videos"?"c2":"c1"} tmu-si">${ti(l[3]||"book",16)}</span><div><h2>${esc(l[1])}</h2><p class="muted">${esc(l[2])}</p></div><span class="tmu-n muted small">${n} item${n===1?"":"s"}</span>${D.length?`<span class="tmc-st ${d===D.length?"ok":""}">${d}/${D.length}</span>`:""}<span class="tmu-chev" aria-hidden="true">${TMU_CHEV}</span></summary>
+    <div class="tmc-list">${l[0]==="Vocabulary"?wordsCard:""}${list.map(tmCard).join("")||`<p class="muted small tmu-empty">${empty}</p>`}</div></details>`};
   return `<div class="card tmu-head"><div><div class="eyebrow">${esc(r.id.split(":")[0])}</div><h1>${esc((r.id.split(":").slice(1).join(":")||r.id).trim())}</h1><p class="muted">${done} of ${doable.length} activities done</p></div><div class="tmu-ring" style="--p:${pct}"><b>${pct}%</b></div></div>
    <div class="tmu-steps" role="navigation" aria-label="Steps in this unit">${steps.map(l=>`<button type="button" data-act="tjump" data-v="${tmLvKey(l[0])}">${ti(l[3]||"book",14)}<span>${esc(l[0])}</span><em>${cnt(l[0])}</em></button>`).join("")}</div>
-   ${steps.map(sec).join("")}${other.length?`<section class="tmu-sec" id="lv-More"><div class="tmu-sh"><div><h2>More</h2><p class="muted">Other material in this unit.</p></div></div><div class="tmc-list">${other.map(tmCard).join("")}</div></section>`:""}`}
- return `<div class="head"><div class="eyebrow">TAMIL GENERAL ENGLISH PORTAL</div><h1>Units</h1><p>Each unit has a book, videos, vocabulary, exercises from K1 to K6, practical activities and a reflection.</p></div>
-  <div class="tmu-row">${units.map(([u,L])=>tmUnitCard(u,L)).join("")||'<div class="empty">No units yet.</div>'}</div>`}
+   ${steps.map(sec).join("")}${other.length?`<details class="tmu-sec tmu-fold" id="lv-More" data-u="${esc(r.id)}"${TMU_OPEN.has(r.id+"|lv-More")?" open":""}><summary class="tmu-sh"><div><h2>More</h2><p class="muted">Other material in this unit.</p></div><span class="tmu-n muted small">${other.length} item${other.length===1?"":"s"}</span><span class="tmu-chev" aria-hidden="true">${TMU_CHEV}</span></summary><div class="tmc-list">${other.map(tmCard).join("")}</div></details>`:""}`}
+ return `<div class="head tmu-listhead"><div><div class="eyebrow">TAMIL GENERAL ENGLISH PORTAL</div><h1>Units</h1><p>Each unit has a book, videos, vocabulary, exercises from K1 to K6, practical activities and a reflection.</p></div>${tmViewSwitch()}</div>
+  <div class="${tmRowCls()}">${units.map(([u,L])=>tmUnitCard(u,L)).join("")||'<div class="empty">No units yet.</div>'}</div>`}
 
 /* ---------- Progress: what I have done, step by step ---------- */
 async function tamilProgress(){
@@ -3801,9 +3802,11 @@ async function tamilHome2(){
   ${tmSearch20("")}</section>
  ${pend||fb?`<div class="tmn">${pend?`<button type="button" class="linklike" data-act="tpggo" data-v="todo">${ti("check",16)} ${pend} assessment${pend>1?"s":""} to do</button>`:""}${fb?`<button type="button" class="linklike" data-act="tgo" data-k="ttasks">${ti("pencil",16)} New feedback on ${fb} task${fb>1?"s":""}</button>`:""}</div>`:""}
  <div class="tmh-grid">
-  ${units.length?`<section><div class="tms-h"><h2>Continue your unit</h2><button type="button" class="linklike" data-act="tgo" data-k="tunits">All units</button></div><div class="tmu-row one">${units.map(([u,L])=>tmUnitCard(u,L)).join("")}</div></section>`:""}
-  <section><div class="tms-h"><h2>My progress</h2><button type="button" class="linklike" data-act="tgo" data-k="tprogress">Open</button></div>
-   <button type="button" class="tpg-sum" data-act="tgo" data-k="tprogress"><span class="tmu-ring" style="--p:${pct}"><b>${pct}%</b></span><span class="tpg-sumc"><span><b>${done}</b> done</span><span><b>${prog}</b> in progress</span><span><b>${doable.length-done-prog}</b> to do</span></span></button></section>
+  ${units.length?`<section><div class="tms-h"><h2>Continue your unit</h2><span class="tms-tools">${tmViewSwitch()}<button type="button" class="linklike" data-act="tgo" data-k="tunits">All units</button></span></div><div class="${tmRowCls(true)}">${units.map(([u,L])=>tmUnitCard(u,L)).join("")}</div></section>`:""}
+  <section class="tme-col">${tmMeCard(me)}
+   <div class="tms-h"><h2>My progress</h2><button type="button" class="linklike" data-act="tgo" data-k="tprogress">Open</button></div>
+   <div class="card tme-prog"><button type="button" class="tpg-sum" data-act="tgo" data-k="tprogress"><span class="tmu-ring" style="--p:${pct}"><b>${pct}%</b></span><span class="tpg-sumc"><span><b>${done}</b> done</span><span><b>${prog}</b> in progress</span><span><b>${doable.length-done-prog}</b> to do</span></span></button>
+    ${units.length?`<h3 class="tme-h">Progress in each unit</h3><div class="tme-units">${units.map(([u,L])=>tmUnitLine(u,L)).join("")}</div>`:""}</div></section>
  </div>`}
 ACT.tpggo=el=>{RUN.st=null;S.tab="tprogress";S.r={sf:el.dataset.v};buildNav();render();window.scrollTo(0,0)};
 
@@ -3886,6 +3889,34 @@ FORM.cfitem=async(f,d)=>{if(d.get("qtype")!=="write")return _cfitem22(f,d);
  const q={type:"write",q:String(d.get("q")||"").trim(),level:d.get("level"),skill:"writing",point:String(d.get("point")||"").trim()};const w=String(d.get("words")||"").trim();if(w)q.words=w;
  if(!q.q)return toast("Write the task students must do.");
  const n=await rpc("tamil_cefr_save_item",{p_activity:fm.id,p_idx:j,p_q:q,p_k:{type:"write"}});CF.rep=null;toast(isNew?"Writing task added.":n?`Saved. Re-marked ${n} tests.`:"Saved.");setR({ts:"cefr",cv:"questions",cf:fm.id})};
+
+/* ---------- v24: units as a list or a grid; unit steps as bars that open; "My details" with the CEFR level ---------- */
+let TM_VIEW="list";try{TM_VIEW=localStorage.getItem("llc_tm_view")||"list"}catch(e){}
+const TMU_OPEN=new Set();
+const TMU_CHEV='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+const TM_VIEW_IC={list:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>',
+ grid:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>'};
+const tmViewSwitch=()=>`<span class="tmv" role="group" aria-label="Show units as">${["list","grid"].map(v=>`<button type="button" class="${TM_VIEW===v?"on":""}" data-act="tmview" data-v="${v}" aria-pressed="${TM_VIEW===v}" title="${v==="list"?"List":"Grid"}">${TM_VIEW_IC[v]}<span>${v==="list"?"List":"Grid"}</span></button>`).join("")}</span>`;
+const tmRowCls=home=>"tmu-row"+(TM_VIEW==="grid"?" grid"+(home?" g2":""):" one");
+ACT.tmview=el=>{TM_VIEW=el.dataset.v;try{localStorage.setItem("llc_tm_view",TM_VIEW)}catch(e){}render()};
+document.addEventListener("toggle",e=>{const d=e.target;if(d?.classList?.contains("tmu-fold")){const k=d.dataset.u+"|"+d.id;d.open?TMU_OPEN.add(k):TMU_OPEN.delete(k)}},true);
+function tmUnitLine(u,L){const D=L.filter(i=>i.a||i.k),d=D.filter(tmDoneItem).length,pct=D.length?Math.round(d/D.length*100):0,[no,...rest]=u.split(":");
+ return `<button type="button" class="tme-u ${pct===100?"full":""}" data-act="topenunit" data-v="${esc(u)}"><span class="tme-un"><b>${esc(no.trim())}</b><span>${esc(rest.join(":").trim())}</span></span><span class="tpg-mini" aria-hidden="true"><i style="width:${pct}%"></i></span><em>${pct===100?"✓ Completed":`${d}/${D.length}`}</em></button>`}
+ACT.topenunit=el=>{RUN.st=null;S.tab="tunits";S.r={view:"unit",id:el.dataset.v};buildNav();render();window.scrollTo(0,0)};
+function tmMeCard(me){const c=TM.cefr,name=profile?.full_name||"",ini=name.split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"?";
+ const pre=c?.pre,post=c?.post,info=l=>CEFR_INFO[l]?`<b>${esc(CEFR_INFO[l][0])}</b> · ${esc(CEFR_INFO[l][1])}`:"";
+ let lv;
+ if(!c||!pre)lv=`<p class="muted small">The level test is not open yet.</p>`;
+ else if(pre.status!=="done")lv=`<p class="muted small">Not tested yet.</p>${c.pre_open?`<button type="button" class="primary small-btn" data-act="cfstart" data-id="${pre.id}">${pre.status==="open"?"Continue the level test":"Find your level"}</button>`:""}`;
+ else if(!c.show_level||!pre.level)lv=`<p class="muted small">Your test is submitted. Your teacher will share your level with you.</p>`;
+ else{const now=post?.status==="done"&&post.level?post.level:pre.level;
+  lv=`<div class="tme-lv">${cfBadge(now,"big")}<p class="small">${info(now)}</p></div>
+   <div class="cf-path tme-path">${cfBadge(pre.level)}<small>before Unit I</small>${post?.status==="done"&&post.level?`<span class="cf-arrow">→</span>${cfBadge(post.level)}<small>after Unit I</small>`:post&&c.post_open?`<button type="button" class="linklike" data-act="cfstart" data-id="${post.id}">Take the test after Unit I</button>`:""}</div>
+   <div class="tme-scale" aria-label="CEFR scale">${CEFR.map(l=>`<span class="${l===now?"on":""}">${l}</span>`).join("")}</div>`}
+ return `<div class="tms-h"><h2>My details</h2><button type="button" class="linklike" data-act="tgo" data-k="profile">Edit</button></div>
+  <div class="card tme"><div class="tme-id"><span class="tme-av" aria-hidden="true">${esc(ini)}</span><div><b>${esc(name)}</b><span class="muted small">${esc(profile?.email||"")}</span></div></div>
+   <dl class="tme-dl"><div><dt>Roll no</dt><dd>${esc(me.roll_no||"-")}</dd></div><div><dt>Department</dt><dd>${esc(me.department||"-")}</dd></div><div><dt>Year</dt><dd>${me.year?tmYr(me.year):"-"}</dd></div></dl>
+   <div class="tme-cefr"><div class="eyebrow">MY ENGLISH LEVEL (CEFR)</div>${lv}</div></div>`}
 
 (async function init(){
  if(!db){$("app").innerHTML='<div class="notice">Could not load the Supabase library. Check your internet connection.</div>';return}
