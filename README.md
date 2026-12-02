@@ -89,3 +89,8 @@ Supabase → SQL Editor → paste `database/schema_v17.sql` → Run. Quizzes hos
 - Level rule (server): a student reaches a level when they score at least the pass mark (default 60%) on that level's questions and on every level below; otherwise Pre-A1.
 - Researcher: Tamil portal → Level test (CEFR): open/close each test, pass mark, show level to students, class pre/post levels, per-student detail,
   item analysis (facility, discrimination, KR-20), question editor (answer/level/skill can be corrected after testing; everyone is re-marked), CSV for SPSS.
+
+## v22: writing in the level test; Tamil portal Progress page
+- Run `database/schema_v22.sql`, then `database/content_cefr_writing.sql` (both safe to re-run; already applied on the live database).
+- Level test: skill "writing". Multiple-choice writing questions are marked automatically; writing tasks (type `write`) are rated by the researcher A1–C2 under Level test → Rate writing (rubric shown). Writing level = median rating (lower middle if two); a writing-only test shows "waiting for rating" until every task is rated.
+- Tamil students: Library replaced by Progress (step buttons Read, Videos, Vocabulary, K1–K6, Unit test, Practical, Reflection, Other; done / in progress / to do). Units show a Videos step. Side bar "Recently added" can be minimised (remembered per device).
