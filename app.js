@@ -3381,6 +3381,215 @@ async function tamilAdmin(){
  let body;try{body=sec==="media"?await tmMediaAdmin():sec==="tests"?await tmTestsAdmin():sec==="tasks"?await tmTasksAdmin():sec==="vocab"?await tmVocabAdmin():sec==="results"?await tmResults():await tmStudents()}catch(e){body=`<div class="notice">${esc(v19msg(e))}</div>`}
  return tmHead("TAMIL GENERAL ENGLISH PORTAL","Tamil portal","For Tamil Department students: units, books, quizzes, writing tasks and words. Nothing here is part of the research.")+seg+body}
 
+/* =====================================================================
+   v21: CEFR level test for the Tamil Unit I pilot study
+   Form A (pre-test) and Form B (post-test); every question tagged A1-C2 and skill.
+   The level is worked out on the server, level by level (default 60%).
+   ===================================================================== */
+const CEFR=["Pre-A1","A1","A2","B1","B2","C1","C2"];
+const CEFR_INFO={"Pre-A1":["Below A1","Is starting to recognise very simple words and phrases."],
+ A1:["Beginner","Can understand and use familiar everyday expressions and very simple sentences."],
+ A2:["Elementary","Can manage simple, routine tasks and short messages on familiar topics."],
+ B1:["Intermediate","Can follow the main points of clear texts on familiar matters and handle most everyday situations."],
+ B2:["Upper intermediate","Can understand the main ideas of complex texts and give clear, detailed views."],
+ C1:["Advanced","Can understand long, demanding texts, notice implied meaning and use English flexibly."],
+ C2:["Proficient","Can understand almost everything heard or read and express fine shades of meaning."]};
+const CF_SKILLS=["grammar","vocabulary","reading","listening"];
+const CF_SK_IC={grammar:"pencil",vocabulary:"cards",reading:"book",listening:"sound"};
+const cfCode=l=>CEFR.indexOf(l);
+const cfCap=s=>s?s[0].toUpperCase()+s.slice(1):"";
+const cfBadge=(l,cls="")=>l?`<span class="cf-lv cf-${String(l).replace(/[^A-Z0-9]/gi,"")} ${cls}">${esc(l)}</span>`:'<span class="cf-lv cf-none">–</span>';
+PURPOSE.tamil_cefr="English level test";
+TABS.tamil.push(["tcefr","Level test",1]);
+TM.cefr=null;
+async function cfLoad(){try{const r=await db.rpc("tamil_cefr_state");TM.cefr=r.error?null:r.data}catch(e){TM.cefr=null}return TM.cefr}
+const _tmLoad21=tmLoad;tmLoad=async function(){const [st]=await Promise.all([_tmLoad21(),cfLoad()]);return st};
+
+/* ---------- student: the card on the home page ---------- */
+function cfHomeCard(){const c=TM.cefr;if(!c)return "";const pre=c.pre,post=c.post;
+ const start=(f,lab,eye)=>`<section class="cf-card"><div class="cf-ic">${ti("check",20)}</div><div class="cf-b"><div class="eyebrow">${eye}</div><h3>${lab}</h3><p class="muted small">${f.n} questions · about 45 minutes · grammar, vocabulary, reading and listening</p></div><button type="button" class="primary" data-act="cfstart" data-id="${f.id}">${f.status==="open"?"Continue":"Start"}</button></section>`;
+ if(pre&&pre.status!=="done"&&c.pre_open)return start(pre,"Find your English level","LEVEL TEST · BEFORE UNIT I");
+ if(post&&pre?.status==="done"&&post.status!=="done"&&c.post_open)return start(post,"Take the level test again","LEVEL TEST · AFTER UNIT I");
+ if(pre?.status==="done"){
+  if(!c.show_level)return `<section class="cf-card done"><div class="cf-ic">${ti("check",20)}</div><div class="cf-b"><div class="eyebrow">LEVEL TEST</div><h3>${post?.status==="done"?"Both level tests are submitted.":"Your level test is submitted."}</h3><p class="muted small">Your teacher will share your level with you.</p></div></section>`;
+  const p=pre.level,q=post?.status==="done"?post.level:null;
+  return `<section class="cf-card done"><div class="cf-ic">${ti("check",20)}</div><div class="cf-b"><div class="eyebrow">MY ENGLISH LEVEL (CEFR)</div>
+   <div class="cf-path">${cfBadge(p)}<small>before Unit I</small>${q?`<span class="cf-arrow">→</span>${cfBadge(q)}<small>after Unit I</small>`:""}</div>
+   <p class="muted small">${esc(CEFR_INFO[q||p]?.[1]||"")}</p></div></section>`}
+ return ""}
+TAB.thome=tmWrap(async()=>{const h=await tamilHome2();return cfHomeCard()+h});
+
+/* ---------- student: information and agreement, then the test ---------- */
+async function cfOpen(id){await RUN.open({id},"",null);if(RUN.st){RUN.st.confDone=true;RUN.st.plays={}}window.scrollTo(0,0)}
+Object.assign(ACT,{
+ async cfstart(el){const id=el.dataset.id;RUN.st=null;S.tab="tcefr";S.r={id};buildNav();if(!TM.cefr?.consent){render();window.scrollTo(0,0);return}await cfOpen(id)},
+ async cfagree(el){const box=$("cfAgree");if(!box?.checked)return toast("Tick the box to agree first.");await rpc("tamil_cefr_consent");if(TM.cefr)TM.cefr.consent=new Date().toISOString();await cfOpen(el.dataset.id)},
+ cfsay(el){const s=RUN.st,i=+el.dataset.i,q=s?.act?.questions[i];if(!q?.say)return;if(!raOK())return toast("This device cannot play the audio. Tell your teacher.");
+  s.plays=s.plays||{};const used=s.plays[i]||0;if(used>=2)return;s.plays[i]=used+1;
+  speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(q.say);u.lang="en-IN";u.rate=.9;const v=raVoice();if(v)u.voice=v;speechSynthesis.speak(u);render()}});
+function cfConsentPage(fid){const id=fid||R()?.id;
+ return `<div class="head"><div class="eyebrow">ENGLISH LEVEL TEST (CEFR)</div><h1>Before you start</h1></div>
+ <div class="card cf-consent"><p>This test shows your English level on the <b>CEFR scale</b>, from <b>A1</b> (beginner) to <b>C2</b> (proficient). It is part of a <b>pilot study</b> on Unit I: Professional Communication.</p>
+  <ul><li>You take it twice: <b>now</b>, before the unit, and <b>again after</b> the unit.</li><li>52 questions: grammar, vocabulary, reading and listening. They start easy and get harder. Answer every question; if you are not sure, choose the answer you think is best.</li>
+  <li>Listening questions: press <b>Play</b>. You can play each one <b>twice</b>. Use earphones if you can.</li><li>Your answers are saved on this phone as you go. Press <b>Submit</b> at the end.</li>
+  <li>Your results are used only for research and teaching. Your name will not appear in any report. Taking part does not affect your marks.</li></ul>
+  <label class="cf-agree"><input type="checkbox" id="cfAgree"> <span>I have read this and I agree to take part.</span></label>
+  <div class="actions"><button type="button" class="primary" data-act="cfagree" data-id="${esc(id||"")}">Agree and start</button><button type="button" class="outline" data-act="tgo" data-k="thome">Not now</button></div></div>`}
+function cfNext(){const c=TM.cefr;if(!c)return null;if(c.pre&&c.pre.status!=="done"&&c.pre_open)return c.pre;if(c.post&&c.pre?.status==="done"&&c.post.status!=="done"&&c.post_open)return c.post;return null}
+TAB.tcefr=tmWrap(async()=>{const r=R();if(r?.view==="run"&&RUN.st)return RUN.page();await cfLoad();const f=cfNext();
+ if(!f)return `<div class="card stack"><h3>No level test is open now</h3><p class="muted">Your teacher will open it in class.</p><div class="actions"><button type="button" class="primary" data-act="tgo" data-k="thome">Home</button></div></div>`;
+ if(TM.cefr.consent)return `<div class="card stack"><div class="eyebrow">ENGLISH LEVEL TEST (CEFR)</div><h3>${f.status==="open"?"Continue your level test":"Ready to start"}</h3><p class="muted small">${f.n} questions. Your answers so far are kept on this phone.</p><div class="actions"><button type="button" class="primary" data-act="cfstart" data-id="${f.id}">${f.status==="open"?"Continue":"Start"}</button></div></div>`;
+ return cfConsentPage(f.id)});
+
+/* the test screen: skill label, the text to read, and listening with two plays */
+const _qbody21=RUN.qbody.bind(RUN);
+RUN.qbody=function(q,i,given,locked){let h=_qbody21(q,i,given,locked);if(RUN.st?.act?.purpose!=="tamil_cefr")return h;
+ if(q.say){const used=RUN.st.plays?.[i]||0,left=2-used;
+  h=h.replace(/<div class="saybar">[\s\S]*?<\/div>/,`<div class="saybar cf-say"><button type="button" class="${left?"primary":"outline"}" data-act="cfsay" data-i="${i}" ${left?"":"disabled"}>${ti("sound",16)} ${used?"Play again":"Play"}</button><span class="muted small">${left===2?"Listen, then answer. You can play it twice.":left===1?"You can play it once more.":"You have used both plays."}</span></div>`)}
+ const sk=q.skill?`<div class="cf-sk cf-sk-${q.skill}">${ti(CF_SK_IC[q.skill]||"check",14)} ${cfCap(q.skill)}</div>`:"";
+ const pass=q.passage?`<div class="cf-pass"><div class="cf-pass-h">Read the text</div>${esc(q.passage)}</div>`:"";
+ return sk+pass+h};
+const _result21=RUN.result.bind(RUN);
+RUN.result=function(){const s=RUN.st;if(s?.act?.purpose!=="tamil_cefr")return _result21();
+ const c=TM.cefr,isPre=c?.pre?.id===s.act.id,f=isPre?c?.pre:c?.post,l=f?.level;
+ const back=`<div class="actions"><button type="button" class="primary" data-act="tgo" data-k="thome">Back to home</button></div>`;
+ if(!c?.show_level)return `<div class="card result cf-res"><div class="eyebrow">LEVEL TEST SUBMITTED</div><h1>Thank you!</h1><p class="muted">Your answers are saved. Your teacher will share your level with you.</p>${back}</div>`;
+ if(!l)return `<div class="card result cf-res"><div class="eyebrow">LEVEL TEST SUBMITTED</div><h1>Working out your level…</h1>${back}</div>`;
+ const sk=f.skills||{};
+ return `<div class="card result cf-res"><div class="eyebrow">YOUR ENGLISH LEVEL (CEFR)</div>${cfBadge(l,"big")}<h2>${esc(CEFR_INFO[l][0])}</h2><p>${esc(CEFR_INFO[l][1])}</p>
+  ${!isPre&&c.pre?.level?`<p class="cf-path">${cfBadge(c.pre.level)}<small>before Unit I</small><span class="cf-arrow">→</span>${cfBadge(l)}<small>now</small></p>`:""}
+  <div class="cf-skrow">${CF_SKILLS.filter(k=>sk[k]).map(k=>`<span>${ti(CF_SK_IC[k],14)} ${cfCap(k)} ${cfBadge(sk[k])}</span>`).join("")}</div>
+  <p class="muted small">${isPre?"You will take the test again after Unit I to see your progress.":"Well done for completing Unit I."}</p>${back}</div>`};
+const _qfinish21=ACT.qfinish;ACT.qfinish=async function(...a){await _qfinish21.apply(this,a);if(RUN.st?.act?.purpose==="tamil_cefr"&&RUN.st.phase==="result"){await cfLoad();render()}};
+
+/* ---------- researcher: CEFR level test section ---------- */
+const CF={rep:null};
+const cfPct=(c,n)=>n?Math.round(100*c/n):null;
+function cfRows(rep){return rep.students.map(s=>{const a=s.pre?.detail,b=s.post?.detail;const pl=a?.cefr||null,ql=b?.cefr||null;
+ return {...s,pl,ql,chg:pl&&ql?cfCode(ql)-cfCode(pl):null}})}
+/* item statistics for one form: facility (share correct), discrimination (upper 27% minus lower 27%), KR-20 */
+function cfItems(form,attempts){const k=form.questions.length,n=attempts.length;if(!n)return null;
+ const M=attempts.map(t=>(t.detail?.correct||[]).map(x=>x?1:0)),tot=M.map(r=>r.reduce((a,b)=>a+b,0));
+ const g=Math.max(1,Math.round(n*.27)),ord=tot.map((t,i)=>[t,i]).sort((a,b)=>b[0]-a[0]).map(x=>x[1]),up=ord.slice(0,g),lo=ord.slice(-g);
+ const items=form.questions.map((q,j)=>{const p=M.reduce((a,r)=>a+(r[j]||0),0)/n;const d=up.reduce((a,i)=>a+(M[i][j]||0),0)/g-lo.reduce((a,i)=>a+(M[i][j]||0),0)/g;
+  const flag=p<.2?"Very hard":p>.9?"Very easy":n>=10&&d<.2?"Weak":"";return {j,q,p,d,flag}});
+ const mean=tot.reduce((a,b)=>a+b,0)/n,vr=tot.reduce((a,b)=>a+(b-mean)**2,0)/n,spq=items.reduce((a,x)=>a+x.p*(1-x.p),0);
+ const kr20=n>1&&vr>0?(k/(k-1))*(1-spq/vr):null;
+ const byLevel=CEFR.slice(1).map(l=>{const L=items.filter(x=>x.q.level===l);return [l,L.length?L.reduce((a,x)=>a+x.p,0)/L.length:null]});
+ return {n,k,items,kr20,mean,byLevel}}
+async function cfAdmin(){
+ const r=R(),view=r.cv||"overview";let rep;
+ try{rep=await rpc("tamil_cefr_report")}catch(e){return `<div class="notice">The level test is not set up on the database yet. Run <b>database/schema_v21.sql</b> and <b>database/content_cefr.sql</b>.</div>`}
+ CF.rep=rep;const cs=rep.settings||{},forms=rep.forms,F=id=>forms.find(f=>f.id===id),rows=cfRows(rep);
+ const sub=`<div class="seg cf-sub">${[["overview","Overview"],["students","Students"],["items","Item analysis"],["questions","Questions"],["settings","Settings"]].map(x=>`<button type="button" data-act="cfview" data-v="${x[0]}" class="${view===x[0]?"on":""}">${x[1]}</button>`).join("")}</div>`;
+ const status=`<div class="cf-status"><span class="${cs.pre_open?"on":""}">Pre-test (${esc(F(cs.pre_form)?.title.replace(/^.*- /,"")||"not set")}): <b>${cs.pre_open?"open":"closed"}</b></span><span class="${cs.post_open?"on":""}">Post-test (${esc(F(cs.post_form)?.title.replace(/^.*- /,"")||"not set")}): <b>${cs.post_open?"open":"closed"}</b></span><span>Pass mark per level: <b>${cs.pass_pct}%</b></span><span>Students see their level: <b>${cs.show_level?"yes":"no"}</b></span></div>`;
+ let body="";
+ if(view==="overview"){
+  const pre=rows.filter(x=>x.pl),post=rows.filter(x=>x.ql),both=rows.filter(x=>x.chg!=null);
+  const dist=CEFR.map(l=>[l,pre.filter(x=>x.pl===l).length,post.filter(x=>x.ql===l).length]);const mx=Math.max(1,...dist.flatMap(d=>[d[1],d[2]]));
+  const up=both.filter(x=>x.chg>0).length,same=both.filter(x=>x.chg===0).length,down=both.filter(x=>x.chg<0).length;
+  const med=L=>{if(!L.length)return null;const v=L.map(x=>x).sort((a,b)=>a-b),m=Math.floor(v.length/2);return v.length%2?v[m]:(v[m-1]+v[m])/2};
+  const mp=med(pre.map(x=>cfCode(x.pl))),mq=med(post.map(x=>cfCode(x.ql)));const lab=v=>v==null?"–":Number.isInteger(v)?CEFR[v]:`${CEFR[Math.floor(v)]}/${CEFR[Math.ceil(v)]}`;
+  body=`<div class="cf-tiles"><div><b>${rows.length}</b><span>Tamil students</span></div><div><b>${pre.length}</b><span>took the pre-test</span></div><div><b>${post.length}</b><span>took the post-test</span></div><div><b>${both.length?`${up}`:"–"}</b><span>moved up a level${both.length?` (of ${both.length})`:""}</span></div></div>
+   <div class="card"><div class="cf-h"><h3>Class levels: before and after Unit I</h3><span class="cf-key"><i class="k1"></i>Pre-test <i class="k2"></i>Post-test</span></div>
+    <div class="cf-dist">${dist.map(([l,a,b])=>`<div class="cf-drow"><span class="cf-dl">${cfBadge(l)}</span><div class="cf-dbars"><div class="cf-bar k1" style="width:${a/mx*100}%"><em>${a||""}</em></div><div class="cf-bar k2" style="width:${b/mx*100}%"><em>${b||""}</em></div></div></div>`).join("")}</div>
+    <p class="muted small">Median level: pre-test <b>${lab(mp)}</b>${post.length?`, post-test <b>${lab(mq)}</b>`:""}.${both.length?` Of ${both.length} students with both tests: ${up} moved up, ${same} stayed the same, ${down} moved down.`:""}</p></div>
+   <div class="card stack"><h3>Download for SPSS</h3><p class="muted small">Participant codes, department, year, levels (also as numbers: Pre-A1 = 0, A1 = 1 … C2 = 6), the change, and the percentage at each level and in each skill, before and after. No names, emails or roll numbers.</p>
+    <div class="actions"><button type="button" class="primary" data-act="cfcsv">Download results (CSV)</button><button type="button" class="outline" data-act="cfcsvitems">Download item scores (CSV)</button></div></div>`}
+ if(view==="students"){
+  const pct=s=>s?`${s.score}/${s.total}`:"–";
+  body=`<div class="card cf-tablewrap"><table class="cf-table"><thead><tr><th>Student</th><th>Pre-test</th><th>Post-test</th><th>Change</th></tr></thead><tbody>
+   ${rows.map(s=>`<tr class="cf-tr" data-act="cfrow" data-id="${s.id}"><td><b>${esc(s.name||"")}</b><small>${esc(s.roll||"")}${s.consent?"":" · not agreed yet"}${(s.open||[]).length?" · test in progress":""}</small></td><td>${cfBadge(s.pl)}<small>${pct(s.pre)}</small></td><td>${cfBadge(s.ql)}<small>${pct(s.post)}</small></td><td>${s.chg==null?"–":s.chg>0?`<span class="cf-up">▲ ${s.chg}</span>`:s.chg<0?`<span class="cf-down">▼ ${-s.chg}</span>`:'<span class="muted">same</span>'}</td></tr>
+    ${r.sid===s.id?`<tr class="cf-detail"><td colspan="4">${cfStudentDetail(s)}</td></tr>`:""}`).join("")||'<tr><td colspan="4" class="empty">No Tamil students yet.</td></tr>'}</tbody></table></div>
+   <p class="muted small">Tap a student to see their score at each level and their level in each skill.</p>`}
+ if(view==="items"){
+  const att=fid=>rep.students.map(s=>fid===cs.pre_form?s.pre:fid===cs.post_form?s.post:null).filter(Boolean);
+  body=forms.map(f=>{const st=cfItems(f,att(f.id));if(!st)return `<div class="card"><h3>${esc(f.title)}</h3><p class="muted">No one has taken this form yet.</p></div>`;
+   const ok=st.byLevel.filter(x=>x[1]!=null).every((x,i,a)=>i===0||x[1]<=a[i-1][1]+.05);
+   return `<div class="card stack"><div class="cf-h"><h3>${esc(f.title)}</h3><span class="muted small">${st.n} students</span></div>
+    <div class="cf-tiles sm"><div><b>${st.kr20==null?"–":st.kr20.toFixed(2)}</b><span>reliability (KR-20)</span></div><div><b>${st.mean.toFixed(1)}/${st.k}</b><span>mean score</span></div><div><b>${st.items.filter(x=>x.flag).length}</b><span>questions flagged</span></div></div>
+    <div><b class="small">Share correct at each level</b> <span class="small ${ok?"cf-up":"cf-down"}">${ok?"gets harder level by level, as it should":"does not always get harder level by level: check the flagged levels"}</span>
+     <div class="cf-lvp">${st.byLevel.map(([l,p])=>`<span>${cfBadge(l)}<b>${p==null?"–":Math.round(p*100)+"%"}</b></span>`).join("")}</div></div>
+    <div class="cf-tablewrap"><table class="cf-table cf-items"><thead><tr><th>#</th><th>Level · skill</th><th>Correct</th><th>Discrimination</th><th></th></tr></thead><tbody>
+     ${st.items.map(x=>`<tr class="${x.flag?"flag":""}"><td>${x.j+1}</td><td>${cfBadge(x.q.level)} ${esc(x.q.skill||"")}<small>${esc(x.q.point||"")}</small></td><td>${Math.round(x.p*100)}%</td><td>${x.d.toFixed(2)}</td><td>${x.flag?`<span class="cf-flag">${x.flag}</span>`:""} <button type="button" class="linklike" data-act="cfedit" data-f="${f.id}" data-i="${x.j}">Edit</button></td></tr>`).join("")}</tbody></table></div>
+    <p class="muted small">Correct = share of students who got it right (below 20% very hard, above 90% very easy). Discrimination = top 27% minus bottom 27% of students; below 0.20 means the question does not separate stronger and weaker students well (shown from 10 students). KR-20 of 0.70 or more is usually acceptable.</p></div>`}).join("")||'<div class="empty">No forms yet.</div>'}
+ if(view==="questions"){
+  const f=F(r.cf)||F(cs.pre_form)||forms[0];if(!f)return sub+'<div class="empty">No forms yet. Run database/content_cefr.sql.</div>';
+  body=`<div class="tmf-bar">${forms.map(x=>`<button type="button" class="tmf ${x.id===f.id?"on":""}" data-act="cfform" data-v="${x.id}">${esc(x.title.replace(/^.*- /,""))}${x.id===cs.pre_form?" (pre)":x.id===cs.post_form?" (post)":""}</button>`).join("")}</div>
+   ${f.taken?`<div class="notice small">${f.taken} student${f.taken>1?"s have":" has"} taken this form, so its wording is locked. You can still correct an answer, a level or a skill; everyone is then re-marked.</div>`:""}
+   ${CEFR.slice(1).map(l=>{const L=f.questions.map((q,j)=>[q,j]).filter(([q])=>q.level===l);if(!L.length)return "";
+    return `<h3 class="cf-lh">${cfBadge(l)} ${esc(CEFR_INFO[l][0])} <span class="muted small">${L.length} questions</span></h3><div class="stack">${L.map(([q,j])=>{const k=f.keys?.[j]||{};
+     return `<div class="card cf-q"><div class="cf-qh"><b>${j+1}.</b> <span class="cf-sk cf-sk-${q.skill}">${esc(q.skill||"")}</span> <span class="muted small">${esc(q.point||"")}</span><button type="button" class="linklike" data-act="cfedit" data-f="${f.id}" data-i="${j}">Edit</button></div>
+      ${q.passage?`<div class="cf-pass small">${esc(q.passage)}</div>`:""}${q.say?`<div class="cf-pass small"><b>Listening script:</b> ${esc(q.say)}</div>`:""}
+      <p class="cf-qt">${esc(q.q)}</p><ol class="cf-opts" type="A">${(q.options||[]).map((o,oi)=>`<li class="${oi===k.answer?"ok":""}">${esc(o)}${oi===k.answer?" ✓":""}</li>`).join("")}</ol></div>`}).join("")}</div>`}).join("")}`}
+ if(view==="settings"){
+  const sel=(n,v)=>`<select name="${n}">${forms.map(f=>`<option value="${f.id}" ${f.id===v?"selected":""}>${esc(f.title)}</option>`).join("")}</select>`;
+  body=`<form data-form="cfset" class="card stack"><div class="form-grid"><label>Pre-test (before Unit I)${sel("pre_form",cs.pre_form)}</label><label>Post-test (after Unit I)${sel("post_form",cs.post_form)}</label></div>
+   <label class="cf-sw"><input type="checkbox" name="pre_open" ${cs.pre_open?"checked":""}> <span><b>Open the pre-test</b><small>Students see "Find your English level" on their home page.</small></span></label>
+   <label class="cf-sw"><input type="checkbox" name="post_open" ${cs.post_open?"checked":""}> <span><b>Open the post-test</b><small>Only students who took the pre-test can take it.</small></span></label>
+   <label class="cf-sw"><input type="checkbox" name="show_level" ${cs.show_level?"checked":""}> <span><b>Show students their level</b><small>After they submit, and on their home page. You always see it.</small></span></label>
+   <label>Pass mark for each level (%)<input type="number" name="pass_pct" min="30" max="100" value="${cs.pass_pct}"><small class="muted">A student reaches a level when they score at least this on that level's questions and on every level below. Changing it re-marks everyone.</small></label>
+   <div class="actions"><button class="primary">Save settings</button><button type="button" class="outline" data-act="cfregrade">Re-mark everyone</button></div></form>`}
+ return sub+status+body}
+function cfStudentDetail(s){const a=s.pre?.detail,b=s.post?.detail;
+ const cell=(d,l)=>{const x=d?.by_level?.[l];return x?`${x.c}/${x.n} <small>${cfPct(x.c,x.n)}%</small>`:"–"};
+ const sk=(d,k)=>{const x=d?.by_skill?.[k];return x?`${cfBadge(d.cefr_skill?.[k])} <small>${cfPct(x.c,x.n)}%</small>`:"–"};
+ return `<div class="cf-det"><table class="cf-mini"><thead><tr><th>Level</th><th>Pre</th><th>Post</th></tr></thead><tbody>${CEFR.slice(1).map(l=>`<tr><td>${cfBadge(l)}</td><td>${cell(a,l)}</td><td>${cell(b,l)}</td></tr>`).join("")}</tbody></table>
+  <table class="cf-mini"><thead><tr><th>Skill</th><th>Pre</th><th>Post</th></tr></thead><tbody>${CF_SKILLS.map(k=>`<tr><td>${cfCap(k)}</td><td>${sk(a,k)}</td><td>${sk(b,k)}</td></tr>`).join("")}</tbody></table>
+  <p class="muted small">Skill levels use the same rule on fewer questions, so treat them as a guide. ${s.pre?.at?`Pre-test ${tmDate(s.pre.at)}.`:""} ${s.post?.at?`Post-test ${tmDate(s.post.at)}.`:""}</p></div>`}
+async function cfItemEdit(){const r=R(),rep=CF.rep||await rpc("tamil_cefr_report");CF.rep=rep;const f=rep.forms.find(x=>x.id===r.cf),j=+r.ci,q=f?.questions?.[j],k=f?.keys?.[j]||{};
+ if(!q)return '<div class="card">Question not found.</div>';const lock=f.taken>0;
+ return `<button type="button" class="tmd-back" data-act="cfview" data-v="${r.from||"questions"}">${ti("left",16)} Back</button>${tmHead(esc(f.title),`Question ${j+1}`,lock?"Students have taken this form: the wording is locked. You can correct the answer, the level and the skill.":"")}
+  <form data-form="cfitem" class="card stack" data-f="${f.id}" data-i="${j}">
+   <div class="form-grid"><label>CEFR level<select name="level">${CEFR.slice(1).map(l=>`<option ${q.level===l?"selected":""}>${l}</option>`).join("")}</select></label>
+    <label>Skill<select name="skill">${CF_SKILLS.map(s=>`<option value="${s}" ${q.skill===s?"selected":""}>${cfCap(s)}</option>`).join("")}</select></label>
+    <label>What it tests<input name="point" value="${esc(q.point||"")}"></label></div>
+   ${q.passage!=null?`<label>Reading text<textarea name="passage" rows="4" ${lock?"readonly":""}>${esc(q.passage)}</textarea></label>`:""}
+   ${q.say!=null?`<label>Listening script (read aloud by the device)<textarea name="say" rows="3" ${lock?"readonly":""}>${esc(q.say)}</textarea></label>`:""}
+   <label>Question<textarea name="q" rows="2" ${lock?"readonly":""}>${esc(q.q)}</textarea></label>
+   <fieldset class="cf-optedit"><legend>Options: tick the correct one</legend>${(q.options||[]).map((o,oi)=>`<label><input type="radio" name="answer" value="${oi}" ${oi===k.answer?"checked":""}><span>${"ABCD"[oi]}</span><input name="o${oi}" value="${esc(o)}" ${lock?"readonly":""}></label>`).join("")}</fieldset>
+   <div class="actions"><button class="primary">Save question</button></div></form>`}
+Object.assign(ACT,{
+ cfview(el){setR({ts:"cefr",cv:el.dataset.v})},
+ cfform(el){setR({...R(),cf:el.dataset.v})},
+ cfrow(el){const r=R();setR({...r,sid:r.sid===el.dataset.id?null:el.dataset.id})},
+ cfedit(el){setR({ts:"cefr",view:"cfitem",cf:el.dataset.f,ci:el.dataset.i,from:R().cv||"questions"})},
+ async cfregrade(){const n=await rpc("tamil_cefr_regrade");toast(`Re-marked ${n} test${n===1?"":"s"}.`);render()},
+ cfcsv(){const rep=CF.rep;if(!rep)return;const L=CEFR.slice(1);
+  const head=["code","department","year","consent_date","pre_date","pre_score","pre_total","pre_pct","pre_level","pre_level_code",...L.map(l=>"pre_"+l+"_pct"),...CF_SKILLS.map(k=>"pre_"+k+"_pct"),...CF_SKILLS.map(k=>"pre_"+k+"_level"),
+   "post_date","post_score","post_total","post_pct","post_level","post_level_code",...L.map(l=>"post_"+l+"_pct"),...CF_SKILLS.map(k=>"post_"+k+"_pct"),...CF_SKILLS.map(k=>"post_"+k+"_level"),"level_change","pass_mark"];
+  const part=t=>{const d=t?.detail;if(!d)return Array(6+L.length+CF_SKILLS.length*2).fill("");
+   return [String(t.at||"").slice(0,10),t.score,t.total,t.pct,d.cefr,cfCode(d.cefr),...L.map(l=>{const x=d.by_level?.[l];return x?cfPct(x.c,x.n):""}),...CF_SKILLS.map(k=>{const x=d.by_skill?.[k];return x?cfPct(x.c,x.n):""}),...CF_SKILLS.map(k=>d.cefr_skill?.[k]||"")]};
+  const rows=rep.students.filter(s=>s.pre||s.post).map(s=>{const a=s.pre?.detail?.cefr,b=s.post?.detail?.cefr;return [s.id.replace(/-/g,"").slice(-8),s.dept||"",s.year||"",String(s.consent||"").slice(0,10),...part(s.pre),...part(s.post),a&&b?cfCode(b)-cfCode(a):"",rep.settings.pass_pct]});
+  download(`cefr_results_${new Date().toISOString().slice(0,10)}.csv`,[head,...rows].map(csvLine).join("\n"));toast("Downloaded.")},
+ cfcsvitems(){const rep=CF.rep;if(!rep)return;const cs=rep.settings,out=[];
+  [["pre",cs.pre_form],["post",cs.post_form]].forEach(([w,fid])=>{const f=rep.forms.find(x=>x.id===fid);if(!f)return;
+   out.push(["code","test",...f.questions.map((q,j)=>`q${j+1}_${q.level}_${q.skill}`),"total"]);
+   rep.students.forEach(s=>{const t=s[w];if(!t?.detail?.correct)return;const c=t.detail.correct.map(x=>x?1:0);out.push([s.id.replace(/-/g,"").slice(-8),w,...c,c.reduce((a,b)=>a+b,0)])});out.push([])});
+  download(`cefr_item_scores_${new Date().toISOString().slice(0,10)}.csv`,out.map(r=>r.length?csvLine(r):"").join("\n"));toast("Downloaded.")}});
+Object.assign(FORM,{
+ async cfset(f,d){const o={pre_form:d.get("pre_form")||null,post_form:d.get("post_form")||null,pre_open:!!d.get("pre_open"),post_open:!!d.get("post_open"),show_level:!!d.get("show_level"),pass_pct:Math.max(30,Math.min(100,+d.get("pass_pct")||60)),updated_at:new Date().toISOString()};
+  if(o.pre_form&&o.pre_form===o.post_form)return toast("Choose different forms for the pre-test and the post-test.");
+  const old=CF.rep?.settings?.pass_pct;const r=await db.from("tamil_cefr_settings").update(o).eq("id",1);if(r.error)return toast(v19msg(r.error));
+  if(old!=null&&old!==o.pass_pct){const n=await rpc("tamil_cefr_regrade");toast(`Saved. Re-marked ${n} test${n===1?"":"s"} with the new pass mark.`)}else toast("Saved.");render()},
+ async cfitem(f,d){const rep=CF.rep,fm=rep.forms.find(x=>x.id===f.dataset.f),j=+f.dataset.i,old=fm.questions[j];
+  const q={...old,level:d.get("level"),skill:d.get("skill"),point:String(d.get("point")||"").trim(),q:String(d.get("q")||"").trim(),options:old.options.map((o,oi)=>String(d.get("o"+oi)??o).trim())};
+  if(old.passage!=null)q.passage=String(d.get("passage")||"").trim();if(old.say!=null)q.say=String(d.get("say")||"").trim();
+  if(d.get("answer")==null)return toast("Tick the correct option.");const ans=+d.get("answer");
+  const k={...(fm.keys?.[j]||{}),answer:ans,explanation:`${q.level} ${q.skill}: ${q.point}. Correct: ${q.options[ans]}`};
+  const n=await rpc("tamil_cefr_save_item",{p_activity:fm.id,p_idx:j,p_q:q,p_k:k});CF.rep=null;toast(n?`Saved. Re-marked ${n} test${n===1?"":"s"}.`:"Saved.");setR({ts:"cefr",cv:R().from||"questions",cf:fm.id})}});
+const tmPortalHead=()=>tmHead("TAMIL GENERAL ENGLISH PORTAL","Tamil portal","For Tamil Department students: units, books, quizzes, writing tasks, words and the CEFR level test for the pilot study.");
+async function tamilAdmin(){
+ const r=R(),sec=r.ts||"students";
+ if(r.view==="mview"){const m=await ok(db.from("tamil_media").select("*").eq("id",r.id).maybeSingle());if(!m)return '<div class="card">Not found.</div>';
+  TM.st=TM.st||{media:[m],vocab:[]};if(!TM.st.vocab?.length){TM.st.vocab=await ok(db.from("tamil_vocab").select("*"))}
+  return `<div class="notice">Preview: this is what Tamil students see.</div>`+await tmDetail(m,TM.st)}
+ if(r.view==="treview")return tmReview(r.id);
+ if(r.view==="cfitem")return cfItemEdit();
+ const seg=`<div class="seg tm-adseg" style="margin-bottom:16px">${[["students","Students"],["cefr","Level test (CEFR)"],["media","Books & videos"],["tests","Quizzes & tests"],["tasks","Writing tasks"],["vocab","Words & voice"],["results","Results"]].map(x=>`<button type="button" data-act="tsec" data-v="${x[0]}" class="${sec===x[0]?"on":""}">${x[1]}</button>`).join("")}</div>`;
+ let body;try{body=sec==="cefr"?await cfAdmin():sec==="media"?await tmMediaAdmin():sec==="tests"?await tmTestsAdmin():sec==="tasks"?await tmTasksAdmin():sec==="vocab"?await tmVocabAdmin():sec==="results"?await tmResults():await tmStudents()}catch(e){body=`<div class="notice">${esc(v19msg(e))}</div>`}
+ return tmPortalHead()+seg+body}
+
 (async function init(){
  if(!db){$("app").innerHTML='<div class="notice">Could not load the Supabase library. Check your internet connection.</div>';return}
  try{await loadUser()}catch(e){console.error(e)}

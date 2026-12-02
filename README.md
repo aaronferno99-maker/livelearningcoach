@@ -81,3 +81,11 @@ Supabase → SQL Editor → paste `database/schema_v17.sql` → Run. Quizzes hos
 - `database/schema_v19.sql` now also adds units and levels, **writing tasks** (students type answers, save drafts, submit; professors give feedback and a score out of 10 under **Tamil portal → Writing tasks**).
 - **Unit I: Professional Communication**: run `database/content_unit1.sql` in the SQL Editor after schema_v19.sql (safe to run again). It adds the eTextbook flipbook (`content/unit1-professional-communication.pdf`, no answer keys), Activity 1 (matching), Activity 2 (fill in the blanks), K1 and K2 quizzes, a one-attempt Unit I test, and 13 writing tasks (Activities 3–4, K3, K4, K5, the group project, practicals 1–6, self-assessment checklist).
 - To change the unit's content, edit `database/build_unit1.py` and run `python3 database/build_unit1.py` to rebuild the SQL.
+
+## v21: CEFR level test (Tamil Unit I pilot study)
+- Run `database/schema_v21.sql`, then `database/content_cefr.sql` (both safe to re-run).
+- Two matched forms, 52 questions each (Form A = pre-test, Form B = post-test): grammar, vocabulary, reading, listening; every question is tagged A1–C2.
+  Items: `database/build_cefr.py` (review copy: `database/cefr_items.csv`).
+- Level rule (server): a student reaches a level when they score at least the pass mark (default 60%) on that level's questions and on every level below; otherwise Pre-A1.
+- Researcher: Tamil portal → Level test (CEFR): open/close each test, pass mark, show level to students, class pre/post levels, per-student detail,
+  item analysis (facility, discrimination, KR-20), question editor (answer/level/skill can be corrected after testing; everyone is re-marked), CSV for SPSS.
