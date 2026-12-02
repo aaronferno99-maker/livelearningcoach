@@ -2472,14 +2472,15 @@ Object.assign(ACT,{
  tmode(el){S.tm=el.dataset.v;render();setTimeout(()=>$("tamilBox")?.scrollIntoView({behavior:"smooth",block:"start"}),60)}});
 const _profileTab19=profileTab0;profileTab0=async function(){if(role()!=="tamil")return _profileTab19();
  const t=(TM.st||await tmLoad().catch(()=>({})))?.student||{};
- return `<div class="head"><h1>My account</h1></div><div class="card"><div class="form-grid"><div><b>Name</b><br>${esc(profile?.full_name||"")}</div><div><b>Roll number</b><br>${esc(t.roll_no||"-")}</div><div><b>Department</b><br>${esc(t.department||"-")}</div><div><b>Year</b><br>${t.year?["","I","II","III","IV","V"][t.year]+" Year":"-"}</div><div><b>Email</b><br>${esc(profile?.email||user.email)}</div></div></div>`};
+ return `<div class="head"><h1>My account</h1></div><div class="card"><div class="form-grid"><div><b>Name</b><br>${esc(profile?.full_name||"")}</div><div><b>Roll number</b><br>${esc(t.roll_no||"-")}</div><div><b>Department</b><br>${esc(t.department||"-")}</div><div><b>Year</b><br>${t.year?["","I","II","III","IV","V"][t.year]+" Year":"-"}</div><div><b>Email</b><br>${esc(profile?.email||user.email)}</div><div><b>Mobile number</b><br>${profile?.mobile?esc(tmMobShow(profile.mobile)):'<span class="muted">Not added yet</span>'}</div></div></div>
+ <form data-form="tmmobile" class="card stack" id="tmMobForm"><h3 style="margin:0">${profile?.mobile?"Change your mobile number":"Add your mobile number"}</h3><p class="muted small">Your teacher uses it only to contact you about this course.</p><div class="form-grid"><label>Mobile number<input name="mobile" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" required value="${esc(profile?.mobile?tmMobShow(profile.mobile):"")}" placeholder="e.g. 98765 43210"></label></div><button class="primary" style="justify-self:start">Save</button></form>`};
 
 /* ---------- Join live page: Tamil students log in or register just below the live quiz box ---------- */
 function tamilAuthCard(){const reg=S.tm==="register",f=(n,l,t="text",x="")=>`<label>${l}<input name="${n}" type="${t}" ${x}></label>`;
  const login=`<form data-form="tlogin" class="stack"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button class="primary">Log in</button><p class="small"><a href="#" data-act="nav" data-k="forgot">Forgot password?</a></p></form>`;
  const register=`<form data-form="tregister" class="stack"><div class="form-grid">${f("full_name","Full name","text",'required data-pwsrc="1" autocomplete="name"')}${f("roll_no","Roll number","text",'required maxlength="20" autocapitalize="characters" placeholder="e.g. 25UTA104"')}
   ${f("department","Department / course","text",'required value="B.A. Tamil"')}<label>Year<select name="year" required><option value="">Select</option><option value="1">I Year</option><option value="2">II Year</option><option value="3">III Year</option></select></label>
-  ${f("email","Email address","email",'required autocomplete="email"')}${f("birth_year","Year of birth","number",'required min="1980" max="2012" data-pwsrc="1" placeholder="e.g. 2006"')}</div>
+  ${f("email","Email address","email",'required autocomplete="email"')}${f("mobile","Mobile number","tel",'required inputmode="tel" autocomplete="tel" maxlength="16" placeholder="e.g. 98765 43210"')}${f("birth_year","Year of birth","number",'required min="1980" max="2012" data-pwsrc="1" placeholder="e.g. 2006"')}</div>
   <div class="pwbox"><div><div class="eyebrow">YOUR PASSWORD</div><output id="pwOut" class="pwout">Type your full name and year of birth</output><p class="muted small">Your password is your <b>last name</b> followed by your <b>year of birth</b>, for example <b>Aaron2006</b>. Write it down.</p></div><input type="hidden" name="password" id="pwVal"></div>
   <button class="primary">Create my account</button></form>`;
  return `<div class="card stack tm-auth" id="tamilBox"><div class="row"><div><div class="eyebrow">TAMIL STUDENTS</div><h3 style="margin:4px 0">Tamil students' English corner</h3></div><span class="tm-mark" aria-hidden="true">அ→A</span></div>
@@ -2492,6 +2493,7 @@ Object.assign(FORM,{
   if(role()!=="tamil")return tmOut(role()==="student"?"This is a research student account. Please use the Student portal.":"This account is not a Tamil student account. Please use your own portal.");
   go("app","thome")},
  async tregister(f,d){const meta={portal:"tamil"};["full_name","roll_no","department","year"].forEach(k=>meta[k]=String(d.get(k)||"").trim());meta.roll_no=meta.roll_no.toUpperCase();
+  const mob=tmMobile(d.get("mobile"));if(!mob)return toast("Enter your 10-digit mobile number, e.g. 98765 43210.");meta.mobile=mob;
   const by=+d.get("birth_year"),pw=genPassword(meta.full_name,by);if(!(by>=1980&&by<=2012))return toast("Enter your year of birth, e.g. 2006.");if(!pw)return toast("Type your full name in English letters.");
   const chk=await db.rpc("tamil_state");if(chk.error&&v19missing(chk.error))return toast("Registration is not open yet. Please try again later.");
   const r=await db.auth.signUp({email:String(d.get("email")).trim(),password:pw,options:{data:meta}});
@@ -2501,7 +2503,7 @@ Object.assign(FORM,{
   go("app","thome");setTimeout(()=>toast(`Welcome! Your password is ${pw}. Please write it down.`),450)}});
 
 /* ---------- researcher and professors: Tamil portal ---------- */
-async function tmRoster(){const [ps,ts]=await Promise.all([ok(db.from("profiles").select("id,full_name,email,created_at").eq("role","tamil")),ok(db.from("tamil_students").select("*"))]);
+async function tmRoster(){const [ps,ts]=await Promise.all([ok(db.from("profiles").select("id,full_name,email,mobile,created_at").eq("role","tamil")),ok(db.from("tamil_students").select("*"))]);
  const T={};ts.forEach(t=>T[t.user_id]=t);return ps.map(p=>({...p,t:T[p.id]||{}})).sort((a,b)=>lgKey(a.t.roll_no||a.full_name).localeCompare(lgKey(b.t.roll_no||b.full_name),undefined,{numeric:true}))}
 async function tmActs(){const acts=await ok(db.from("activities").select("id,title,purpose,kind,status,questions,created_at,sort,unit,level").in("purpose",["tamil_assessment","tamil_quiz"]).order("sort").order("created_at"));
  const ids=acts.map(a=>a.id);const atts=ids.length?await fetchAll("activity_attempts","student_id,activity_id,attempt_no,score,total,pct,status,finished_at",q=>q.in("activity_id",ids).eq("status","done")):[];return {acts,atts}}
@@ -2516,11 +2518,11 @@ async function tamilAdmin(){
 async function tmStudents(){
  const [st,{acts,atts}]=await Promise.all([tmRoster(),tmActs()]);const can=role()==="researcher";
  const rows=st.map((s,i)=>{const mine=atts.filter(t=>t.student_id===s.id),done=new Set(mine.map(t=>t.activity_id)).size,avg=mine.length?mine.reduce((a,t)=>a+(+t.pct||0),0)/mine.length:null;
-  return {s,i,done,avg,cells:[i+1,s.full_name,s.t.roll_no,s.t.department,tmYr(s.t.year),s.email,fmtDT(s.created_at),done,avg==null?"":avg.toFixed(1)]}});
- TM.csv.students={name:"tamil_students.csv",head:["S.No","Name","Roll no","Department","Year","Email","Registered","Activities done","Average %"],rows:rows.map(x=>x.cells)};
+  return {s,i,done,avg,cells:[i+1,s.full_name,s.t.roll_no,s.t.department,tmYr(s.t.year),s.email,s.mobile||"",fmtDT(s.created_at),done,avg==null?"":avg.toFixed(1)]}});
+ TM.csv.students={name:"tamil_students.csv",head:["S.No","Name","Roll no","Department","Year","Email","Mobile","Registered","Activities done","Average %"],rows:rows.map(x=>x.cells)};
  return `<div class="card stack"><div class="row"><b>${st.length} Tamil student${st.length===1?"":"s"} registered</b>${st.length?'<button type="button" class="soft" data-act="tcsv" data-k="students">Download CSV</button>':""}</div>
  <p class="muted small">Students register themselves on the <b>Join live</b> page, in the <b>Tamil students</b> box below the live quiz. Their accounts cannot open the research. ${acts.length} assessment${acts.length===1?"":"s"} and quiz${acts.length===1?"":"zes"} so far.</p>
- ${st.length?`<div class="tm-scroll"><table><thead><tr><th>S.No</th><th>Name</th><th>Roll no</th><th>Department</th><th>Year</th><th>Email</th><th>Registered</th><th>Done</th><th>Average</th>${can?"<th></th>":""}</tr></thead><tbody>${rows.map(x=>`<tr><td>${x.i+1}</td><td>${esc(x.s.full_name)}</td><td>${esc(x.s.t.roll_no||"")}</td><td>${esc(x.s.t.department||"")}</td><td>${tmYr(x.s.t.year)}</td><td>${esc(x.s.email||"")}</td><td>${fmtDT(x.s.created_at)}</td><td>${x.done}</td><td>${x.avg==null?"-":Math.round(x.avg)+"%"}</td>${can?`<td><button type="button" class="linklike" data-act="tmrm" data-id="${x.s.id}" data-n="${esc(x.s.full_name||"")}">Remove</button></td>`:""}</tr>`).join("")}</tbody></table></div>`:'<div class="empty">No Tamil students have registered yet.</div>'}</div>`}
+ ${st.length?`<div class="tm-scroll"><table><thead><tr><th>S.No</th><th>Name</th><th>Roll no</th><th>Department</th><th>Year</th><th>Email</th><th>Mobile</th><th>Registered</th><th>Done</th><th>Average</th>${can?"<th></th>":""}</tr></thead><tbody>${rows.map(x=>`<tr><td>${x.i+1}</td><td>${esc(x.s.full_name)}</td><td>${esc(x.s.t.roll_no||"")}</td><td>${esc(x.s.t.department||"")}</td><td>${tmYr(x.s.t.year)}</td><td>${esc(x.s.email||"")}</td><td>${x.s.mobile?`<a href="tel:+91${esc(x.s.mobile)}">${esc(tmMobShow(x.s.mobile))}</a>`:'<span class="muted">-</span>'}</td><td>${fmtDT(x.s.created_at)}</td><td>${x.done}</td><td>${x.avg==null?"-":Math.round(x.avg)+"%"}</td>${can?`<td><button type="button" class="linklike" data-act="tmrm" data-id="${x.s.id}" data-n="${esc(x.s.full_name||"")}">Remove</button></td>`:""}</tr>`).join("")}</tbody></table></div>`:'<div class="empty">No Tamil students have registered yet.</div>'}</div>`}
 async function tmMediaAdmin(){
  const list=await ok(db.from("tamil_media").select("*").order("section").order("sort").order("created_at"));
  const form=`<form data-form="tmedia" class="card stack"><h3>Add a flipbook or a video</h3><div class="form-grid"><label>Type<select name="section"><option value="flipbook">Flipbook</option><option value="video">Video</option></select></label><label>Title<input name="title" required maxlength="120"></label><label>Order in the list<input name="sort" type="number" value="0"></label><label>Unit (optional)<input name="unit" placeholder="e.g. Unit I: Professional Communication"></label></div>
@@ -3915,8 +3917,16 @@ function tmMeCard(me){const c=TM.cefr,name=profile?.full_name||"",ini=name.split
    <div class="tme-scale" aria-label="CEFR scale">${CEFR.map(l=>`<span class="${l===now?"on":""}">${l}</span>`).join("")}</div>`}
  return `<div class="tms-h"><h2>My details</h2><button type="button" class="linklike" data-act="tgo" data-k="profile">Edit</button></div>
   <div class="card tme"><div class="tme-id"><span class="tme-av" aria-hidden="true">${esc(ini)}</span><div><b>${esc(name)}</b><span class="muted small">${esc(profile?.email||"")}</span></div></div>
-   <dl class="tme-dl"><div><dt>Roll no</dt><dd>${esc(me.roll_no||"-")}</dd></div><div><dt>Department</dt><dd>${esc(me.department||"-")}</dd></div><div><dt>Year</dt><dd>${me.year?tmYr(me.year):"-"}</dd></div></dl>
+   <dl class="tme-dl"><div><dt>Roll no</dt><dd>${esc(me.roll_no||"-")}</dd></div><div><dt>Department</dt><dd>${esc(me.department||"-")}</dd></div><div><dt>Year</dt><dd>${me.year?tmYr(me.year):"-"}</dd></div><div><dt>Mobile</dt><dd>${profile?.mobile?esc(tmMobShow(profile.mobile)):`<button type="button" class="linklike" data-act="tmmobadd">Add</button>`}</dd></div></dl>
    <div class="tme-cefr"><div class="eyebrow">MY ENGLISH LEVEL (CEFR)</div>${lv}</div></div>`}
+
+/* ---------- v25: mobile number for Tamil students (sign-up, My details, Account, researcher list) ---------- */
+function tmMobile(v){let m=String(v||"").replace(/[^\d+]/g,"");if(m.startsWith("+91"))m=m.slice(3);else if(m.length===12&&m.startsWith("91"))m=m.slice(2);else if(m.length===11&&m.startsWith("0"))m=m.slice(1);return /^[6-9]\d{9}$/.test(m)?m:null}
+const tmMobShow=m=>/^\d{10}$/.test(String(m))?String(m).replace(/^(\d{5})(\d{5})$/,"$1 $2"):String(m||"");
+FORM.tmmobile=async(f,d)=>{const m=tmMobile(d.get("mobile"));if(!m)return toast("Enter your 10-digit mobile number, e.g. 98765 43210.");
+ const r=await db.from("profiles").update({mobile:m}).eq("id",user.id).select("mobile").maybeSingle();if(r.error)return toast(r.error.message);
+ if(profile)profile.mobile=m;toast("Mobile number saved.");render()};
+ACT.tmmobadd=()=>{RUN.st=null;S.tab="profile";S.r=null;buildNav();render();setTimeout(()=>{const i=document.querySelector("#tmMobForm input");if(i){i.scrollIntoView({behavior:"smooth",block:"center"});i.focus()}},80)};
 
 (async function init(){
  if(!db){$("app").innerHTML='<div class="notice">Could not load the Supabase library. Check your internet connection.</div>';return}
