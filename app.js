@@ -187,7 +187,7 @@ function go(p,t){
 }
 function buildNav(){
  let items;
- if(!user)items=[["home","Home"],["about","About"],["purpose","Research"],["framework","Framework"],["portfolio","Portfolio"],["contact","Contact"],["portals","Portals"],["tamil","Tamil portal"],["join","Join live"]];
+ if(!user)items=[["home","Home"],["framework","Skills"],["join","Live classes"],["tamil","Tamil portal"],["about","About"],["contact","Contact"],["portals","Log in"]];
  else items=(TABS[role()]||[]).filter(t=>!t[2]).map(([t,l])=>["app:"+t,l]);
  $("nav").innerHTML=items.map(([k,l])=>{const tab=k.startsWith("app:")?k.slice(4):null;const act=tab?(S.page==="app"&&S.tab===tab):(S.page===k);return `<button data-act="nav" data-k="${k}" class="${act?"active":""}">${l}</button>`}).join("");
  $("who").textContent=user?`${profile?.full_name||user.email} · ${ROLE_NAME[role()]||""}`:"Not signed in";
@@ -229,7 +229,17 @@ async function render(){
 
 /* ------------------------------------------------------------- landing + auth */
 function landingHome(){
- return `<div class="hero"><div><div class="eyebrow">ENGLISH LANGUAGE LEARNING &amp; RESEARCH PLATFORM</div><h1>Learn, practise and grow across six English skills.</h1><p>Interactive lessons, professor-guided progression, weekly assessment and personal feedback, built for undergraduate learners.</p><div class="actions"><button class="primary" data-act="nav" data-k="register">Register as a student</button><button class="soft" data-act="nav" data-k="login">Student login</button><button class="soft" data-act="nav" data-k="framework">Explore 6 skills →</button></div></div><div class="orb"><svg viewBox="0 0 180 180" width="150" height="150" fill="none"><circle class="orbit-slow" cx="90" cy="90" r="72" stroke="rgba(255,255,255,0.5)" stroke-width="1.5" stroke-dasharray="8 6"/><circle class="orbit-reverse" cx="90" cy="90" r="50" stroke="rgba(94,234,212,0.55)" stroke-width="1.5"/><path class="wave-float" d="M46 94 Q68 74 90 94 T134 94" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg></div></div>
+ const sk=[["Listening","Follow conversations, talks and podcasts, and catch the main idea and the details."],
+  ["Speaking","Introduce yourself, take part in discussions, debates and interviews, and speak with confidence."],
+  ["Reading","Read articles, stories and reports quickly, and understand what is meant as well as what is said."],
+  ["Writing","Write emails, notices, reports, resumes and blogs that are clear, correct and well organised."],
+  ["Grammar","Use tense, agreement and sentence structure accurately, so your English sounds natural."],
+  ["Vocabulary","Learn useful words with their pronunciation and use them in the right context."]];
+ const steps=[["01","Find your level","A short level test places you on the CEFR scale, from A1 to C2."],
+  ["02","Learn interactively","Page-turning books, videos, word cards with a teacher's voice, and short lessons."],
+  ["03","Practise live","Live polls, quizzes and discussions in class, on your phone, with instant results."],
+  ["04","Get feedback","Teachers read your writing and speaking, and you see your progress unit by unit."]];
+ return `<div class="hero ld-hero"><div><div class="eyebrow">PROFESSIONAL ENGLISH FORUM</div><h1>Speak fluently. Write effectively.</h1><p>Live Language Coach is an interactive place to learn English: practise all six skills, join live classes, and get feedback from teachers, at your own pace and on your phone.</p><div class="actions"><button class="primary" data-act="nav" data-k="join">Join a live class</button><button class="soft" data-act="nav" data-k="portals">Log in</button><button class="soft" data-act="nav" data-k="framework">Explore the skills →</button></div></div><div class="orb"><svg viewBox="0 0 180 180" width="150" height="150" fill="none"><circle class="orbit-slow" cx="90" cy="90" r="72" stroke="rgba(255,255,255,0.5)" stroke-width="1.5" stroke-dasharray="8 6"/><circle class="orbit-reverse" cx="90" cy="90" r="50" stroke="rgba(94,234,212,0.55)" stroke-width="1.5"/><path class="wave-float" d="M46 94 Q68 74 90 94 T134 94" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg></div></div>
 
  <div class="live-telemetry" aria-label="Live date, time, weather and location">
    <button type="button" class="tele-item tele-join" data-act="nav" data-k="join" aria-label="Join live class"><div class="tele-icon"><span class="join-dot"></span></div><div><small>Live class</small><strong>Join Live</strong></div><span class="join-arrow">→</span></button>
@@ -239,18 +249,28 @@ function landingHome(){
    <div id="liveLocCard" class="tele-item tele-refresh" title="Tap to refresh GPS location"><div class="tele-icon">📍</div><div><small>Location (tap for GPS)</small><strong id="liveLoc">Detecting…</strong></div></div>
  </div>
 
+ <div class="head"><div class="eyebrow">SIX SKILLS</div><h2>Everything you need to use English with confidence</h2><p>Each skill has its own lessons, practice and feedback. Tap a skill to see how it is taught.</p></div>
+ <div class="features three ld-skills">${sk.map(([k,d])=>`<button type="button" class="feature" style="text-align:left" data-act="ldskill" data-k="${k}">${SKILL_SVGS[k]||""}<h3>${k}</h3><p>${d}</p></button>`).join("")}</div>
 
+ <div class="ld-two">
+  <div class="card ld-panel"><div class="eyebrow">SPEAK FLUENTLY</div><h3>Find your voice in English</h3><ul class="ld-list"><li>Hear every new word in a teacher's voice and practise saying it</li><li>Self-introductions, short talks and presentations</li><li>Group discussions and debates: agree, disagree and give reasons politely</li><li>Interview practice with useful expressions</li><li>Read-aloud books to build rhythm and fluency</li></ul></div>
+  <div class="card ld-panel"><div class="eyebrow">WRITE EFFECTIVELY</div><h3>Write for study, work and life</h3><ul class="ld-list"><li>Emails, notices, memos, letters and reports in the correct format</li><li>Resumes and cover letters that get noticed</li><li>Blogs, stories, dialogues and personal writing</li><li>See your document take shape as you type</li><li>Personal feedback from your teacher on every task</li></ul></div>
+ </div>
 
- <div class="head"><div class="eyebrow">PLATFORM DIRECTORY</div><h2>Choose a section to open</h2><p>Click any button below to smoothly open that workspace.</p></div>
+ <div class="head"><div class="eyebrow">HOW IT WORKS</div><h2>Learn, practise, improve</h2></div>
+ <div class="ld-steps">${steps.map(([n,t,d])=>`<div class="card ld-step"><span class="pathway-num">${n}</span><h4>${t}</h4><p>${d}</p></div>`).join("")}</div>
+
+ <div class="head"><div class="eyebrow">LEARNING SPACES</div><h2>Where would you like to start?</h2></div>
  <div class="features three">
-   <button class="feature" style="text-align:left" data-act="nav" data-k="framework">${SKILL_SVGS.Vocabulary}<h3>Six Skills Framework</h3><p>Interactive motion cards for Listening, Speaking, Reading, Writing, Grammar &amp; Vocabulary.</p></button>
-   <button class="feature" style="text-align:left" data-act="nav" data-k="portals">${SKILL_SVGS.Grammar}<h3>Choose Your Portal</h3><p>Student, Professor, and Researcher sign-in workspaces.</p></button>
-   <button class="feature" style="text-align:left" data-act="tland" data-v="login"><svg viewBox="0 0 56 56" width="44" height="44" fill="none" aria-hidden="true"><rect x="6" y="6" width="44" height="44" rx="14" fill="rgba(165,120,101,0.16)"/><text x="26" y="36" text-anchor="middle" font-family="Noto Sans Tamil, Latha, Nirmala UI, sans-serif" font-size="22" font-weight="700" fill="#8a5f4e">அ</text><circle cx="41" cy="16" r="7" fill="#13A99B"/><text x="41" y="20" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="10" font-weight="800" fill="#fff">A</text></svg><h3>Tamil General English Portal</h3><p>For Tamil Department students: units, flipbooks, videos, quizzes and writing tasks.</p></button>
-   <button class="feature" style="text-align:left" data-act="nav" data-k="purpose">${SKILL_SVGS.Reading}<h3>The Research</h3><p>Coastal narrative pedagogy, study purpose, and team.</p></button>
-   <button class="feature" style="text-align:left" data-act="nav" data-k="portfolio">${SKILL_SVGS.Writing}<h3>Portfolio</h3><p>Academic profile, qualifications, and publications.</p></button>
-   <button class="feature" style="text-align:left" data-act="nav" data-k="join">${SKILL_SVGS.Listening}<h3>Join Live</h3><p>Enter a classroom session code for live polls and quizzes.</p></button>
-   <button class="feature" style="text-align:left" data-act="nav" data-k="contact">${SKILL_SVGS.Speaking}<h3>Contact Details</h3><p>Connect with Maria Kaisar Aaron R via LinkedIn or Gmail.</p></button>
- </div>`;
+   <button class="feature" style="text-align:left" data-act="nav" data-k="join">${SKILL_SVGS.Listening}<h3>Live classes</h3><p>Enter the code from your teacher to join live polls, quizzes and discussions. No account needed.</p></button>
+   <button class="feature" style="text-align:left" data-act="tland" data-v="login"><svg viewBox="0 0 56 56" width="44" height="44" fill="none" aria-hidden="true"><rect x="6" y="6" width="44" height="44" rx="14" fill="rgba(165,120,101,0.16)"/><text x="26" y="36" text-anchor="middle" font-family="Noto Sans Tamil, Latha, Nirmala UI, sans-serif" font-size="22" font-weight="700" fill="#8a5f4e">அ</text><circle cx="41" cy="16" r="7" fill="#13A99B"/><text x="41" y="20" text-anchor="middle" font-family="Noto Sans, sans-serif" font-size="10" font-weight="800" fill="#fff">A</text></svg><h3>Tamil General English Portal</h3><p>Units, page-turning books, videos, quizzes and writing tasks in general English.</p></button>
+   <button class="feature" style="text-align:left" data-act="nav" data-k="portals">${SKILL_SVGS.Grammar}<h3>Learner and teacher login</h3><p>Your lessons, tests, feedback and progress in one place.</p></button>
+   <button class="feature" style="text-align:left" data-act="ldcoach">${SKILL_SVGS.Vocabulary}<h3>Word Coach</h3><p>Ask about words, meanings and usage, and practise any time.</p></button>
+   <button class="feature" style="text-align:left" data-act="nav" data-k="framework">${SKILL_SVGS.Writing}<h3>The six skills</h3><p>See what each skill covers and how you will practise it.</p></button>
+   <button class="feature" style="text-align:left" data-act="nav" data-k="contact">${SKILL_SVGS.Speaking}<h3>Contact</h3><p>Questions about classes or your account? Get in touch.</p></button>
+ </div>
+
+ <div class="card ld-cta"><div><h3>Ready to practise?</h3><p class="muted">Join today's live class with your teacher's code, or log in to continue your lessons.</p></div><div class="actions"><button class="primary" data-act="nav" data-k="join">Join a live class</button><button class="soft" data-act="nav" data-k="portals">Log in</button></div></div>`;
 }
 function landingSection(sec){
  const P=PORTFOLIO,y=new Date().getFullYear();
@@ -258,25 +278,25 @@ function landingSection(sec){
  const bio=(p,tag)=>`<div class="card"><div class="eyebrow">${tag}</div><h3>${esc(p.name)}</h3><p class="muted">${esc(p.role)}<br>${esc(p.inst)}</p><p>${esc(p.short)}</p></div>`;
  const portal=k=>`<div class="card portal"><i>${PORTALS[k].icon}</i><h3>${PORTALS[k].label} portal</h3><p class="muted">${PORTALS[k].text}</p><button class="primary" data-act="nav" data-k="${k==="student"?"login":"staff-"+k}">${k==="student"?"Student login":PORTALS[k].label+" login"}</button>${k==="student"?`<button class="soft" data-act="nav" data-k="register">Register</button>`:""}</div>`;
  if(sec==="portals")return back+`<div class="head"><div class="eyebrow">LOG IN</div><h2>Choose your portal</h2></div><div class="features three">${["student","teacher","researcher"].map(portal).join("")}</div><div class="card portal tm-portal-card"><i>அ</i><h3>Tamil General English Portal</h3><p class="muted">For Tamil Department students: units, flipbooks, videos, quizzes and writing tasks in general English.</p><button class="primary" data-act="tland" data-v="login">Tamil student login</button><button class="soft" data-act="tland" data-v="register">Register</button></div>`;
- if(sec==="about")return back+`<div class="head"><div class="eyebrow">ABOUT THE WEBSITE</div><h2>What Live Language Coach is</h2></div><div class="card"><p>Live Language Coach is a web-based English learning platform for undergraduate students across six skills with guided materials, practice activities, assessments and personal feedback.</p></div>`;
+ if(sec==="about")return back+`<div class="head"><div class="eyebrow">ABOUT THE WEBSITE</div><h2>What Live Language Coach is</h2></div><div class="card stack"><p>Live Language Coach is a professional English forum where learners build all six skills (listening, speaking, reading, writing, grammar and vocabulary) through interactive lessons, live classes and personal feedback.</p><p>It is designed for college students and anyone who wants to speak English fluently and write it effectively: in class, in interviews and at work. Everything works on a phone, including on mobile data.</p><div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))"><div><b>Interactive</b><p class="muted small">Page-turning books, word cards with a teacher's voice, videos and quizzes with instant answers.</p></div><div><b>Live</b><p class="muted small">Polls, quizzes and discussions during class, with results on the screen as students answer.</p></div><div><b>Personal</b><p class="muted small">Teachers read your writing and speaking and reply to you, and you can see your progress and your CEFR level.</p></div></div><div class="actions"><button class="primary" data-act="nav" data-k="join">Join a live class</button><button class="soft" data-act="nav" data-k="contact">Contact us</button></div></div>`;
  if(sec==="framework"){
   const desc={Listening:"Podcasts, conversations and comprehension.",Speaking:"Recorded responses, dialogues and role-play.",Reading:"Passages, inference and vocabulary in context.",Writing:"Paragraphs, emails and narratives with rubric feedback.",Grammar:"Sentence construction, tense and error correction.",Vocabulary:"Word banks, contextual use and word games."};
   const focus={
-    Listening:"Guided listening tasks pair authentic South Tamil Nadu coastal stories with scaffolded comprehension prompts.",
-    Speaking:"Low-anxiety speaking turns help students transition from Tamil-medium comfort to clear academic English.",
-    Reading:"Structured pre-reading, skimming, and critical reflection exercises rooted in familiar regional contexts.",
-    Writing:"Step-by-step drafting supported by surface-strategy error feedback and personal instructor notes.",
-    Grammar:"Micro-lessons connecting tense, concord, and clause structure directly to coastal reading texts.",
-    Vocabulary:"Interactive word cards with pronunciation cues, collocations, and Alai coach practice."
+    Listening:"Guided listening to conversations, talks and podcasts, with questions before, during and after listening.",
+    Speaking:"Low-pressure speaking turns, from self-introductions to discussions, debates and interviews, with useful expressions for each.",
+    Reading:"Skimming, scanning and close reading of articles, stories and reports, with questions from remembering to evaluating.",
+    Writing:"Step-by-step drafting of emails, notices, reports, resumes and blogs, with the correct format and personal teacher feedback.",
+    Grammar:"Short lessons on tense, agreement and sentence structure, practised in context with instant answers.",
+    Vocabulary:"Word cards with meaning, pronunciation in a teacher's voice, examples and how to use each word."
   };
   const stages=[
-    ["01","Pre-test","Baseline diagnostic across six English skills."],
-    ["02","Intervention","Place-based coastal narrative modules."],
-    ["03","Weekly assessments","Continuous formative checks & coach feedback."],
-    ["04","Post-test","Measured proficiency gain & research synthesis."]
+    ["01","Find your level","A short level test on the CEFR scale, from A1 to C2."],
+    ["02","Learn","Interactive books, videos, word cards and short lessons."],
+    ["03","Practise","Quizzes, live classes and writing and speaking tasks."],
+    ["04","Improve","Teacher feedback, unit tests and your progress, step by step."]
   ];
   const m=skillMarks[selectedSkill], fGlow=m==="good"?" glow-good":m==="low"?" glow-low":"";
-  return back+`<div class="head"><div class="eyebrow">LEARNING FRAMEWORK</div><h2>Six skills, one pathway</h2><p>Click any skill card to inspect its coastal pedagogy focus and test score feedback.</p></div>
+  return back+`<div class="head"><div class="eyebrow">LEARNING FRAMEWORK</div><h2>Six skills, one pathway</h2><p>Tap a skill to see how it is taught and practised.</p></div>
   <div class="features">${SK.map(k=>{
     const act=k===selectedSkill, km=skillMarks[k], kg=km==="good"?" glow-good":km==="low"?" glow-low":"";
     return `<button type="button" class="feature skill-btn${act?" is-active":""}${kg}" data-act="pickskill" data-k="${k}"><div class="skill-top">${SKILL_SVGS[k]||""}<span class="skill-pill">${act?"Active":"Explore"}</span></div><h3 style="margin:0">${k}</h3><p style="margin:0">${desc[k]}</p></button>`;
@@ -284,13 +304,11 @@ function landingSection(sec){
   <div class="card focus-banner${fGlow}">
     <div style="flex:1;min-width:240px"><div class="eyebrow">${selectedSkill} Module Focus</div><p style="margin:6px 0 0">${focus[selectedSkill]}</p></div>
     <div class="focus-actions">
-      <button type="button" class="btn-good" data-act="simmark" data-kind="good">Simulate Good Mark (85%)</button>
-      <button type="button" class="btn-low" data-act="simmark" data-kind="low">Simulate Low Mark (35%)</button>
-      <button type="button" class="primary" data-act="nav" data-k="register">Start pathway</button>
+      <button type="button" class="primary" data-act="nav" data-k="join">Join a live class</button>
     </div>
   </div>
   <div class="card pathway-card">
-    <div class="pathway-head"><h3 style="margin:0">Research Intervention Pathway</h3><span class="muted small">4-Stage Longitudinal Sequence</span></div>
+    <div class="pathway-head"><h3 style="margin:0">Your learning pathway</h3><span class="muted small">Four steps, every unit</span></div>
     <div class="pathway-wrap">
       <div class="pathway-line" aria-hidden="true"></div>
       <div class="pathway-grid">${stages.map(([n,t,d])=>`<div class="pathway-step"><span class="pathway-num">${n}</span><h4>${t}</h4><p>${d}</p></div>`).join("")}</div>
@@ -3927,6 +3945,10 @@ FORM.tmmobile=async(f,d)=>{const m=tmMobile(d.get("mobile"));if(!m)return toast(
  const r=await db.from("profiles").update({mobile:m}).eq("id",user.id).select("mobile").maybeSingle();if(r.error)return toast(r.error.message);
  if(profile)profile.mobile=m;toast("Mobile number saved.");render()};
 ACT.tmmobadd=()=>{RUN.st=null;S.tab="profile";S.r=null;buildNav();render();setTimeout(()=>{const i=document.querySelector("#tmMobForm input");if(i){i.scrollIntoView({behavior:"smooth",block:"center"});i.focus()}},80)};
+
+/* ---------- v26: landing page as a professional English forum ---------- */
+ACT.ldskill=el=>{if(typeof selectedSkill!=="undefined")selectedSkill=el.dataset.k;go("framework")};
+ACT.ldcoach=()=>{document.getElementById("chatbotToggle")?.click()};
 
 (async function init(){
  if(!db){$("app").innerHTML='<div class="notice">Could not load the Supabase library. Check your internet connection.</div>';return}
