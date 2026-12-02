@@ -3667,6 +3667,10 @@ function cfParseCsv(txt,form){
   if(g(C.pass))q.passage=g(C.pass);if(g(C.say))q.say=g(C.say);
   const answer=keep.findIndex(x=>x[1]===ai);out.push([q,{answer,explanation:`${level} ${skill}${q.point?": "+q.point:""}. Correct: ${q.options[answer]}`}])});
  out.sort((x,y)=>LV.indexOf(x[0].level)-LV.indexOf(y[0].level));return out}
+/* Publish / Unpublish on the right of the test's Save row: sets this test as the pre- or post-test and opens it for students */
+function cfPubBtns(f,cs){if(f.status==="draft")return "";const st=f.id===cs.pre_form?"pre":f.id===cs.post_form?"post":null;
+ if(st){const on=!!cs[st+"_open"];return `<span class="cf-pubwrap">${on?`<span class="cf-live">● Live for students as the ${st}-test</span><button type="button" class="outline" data-act="cfpub" data-f="${f.id}" data-st="${st}" data-on="0">Unpublish</button>`:`<button type="button" class="primary cf-pub" data-act="cfpub" data-f="${f.id}" data-st="${st}" data-on="1">Publish ${st}-test</button>`}</span>`}
+ return `<span class="cf-pubwrap"><button type="button" class="outline" data-act="cfpub" data-f="${f.id}" data-st="post" data-on="1">Publish as post-test</button><button type="button" class="primary cf-pub" data-act="cfpub" data-f="${f.id}" data-st="pre" data-on="1">Publish as pre-test</button></span>`}
 function cfQuestionsView(rep,cs,forms,r){
  const F=id=>forms.find(f=>f.id===id),f=F(r.cf)||F(cs.pre_form)||forms[0];
  const chips=`<div class="tmf-bar">${forms.map(x=>`<button type="button" class="tmf ${f&&x.id===f.id?"on":""}" data-act="cfform" data-v="${x.id}">${esc(x.title)}${x.id===cs.pre_form?" · pre":x.id===cs.post_form?" · post":x.status==="draft"?" · sample":""}</button>`).join("")}<button type="button" class="tmf" data-act="cfnew">+ New test</button></div>`;
@@ -3684,7 +3688,7 @@ function cfQuestionsView(rep,cs,forms,r){
    <div class="cf-lvp">${counts.map(([l,c])=>`<span>${cfBadge(l)}<b>${c}</b></span>`).join("")}</div>
    ${firstGap>=0?`<div class="notice small">There are no ${counts[firstGap][0]} questions, so no student can be placed above ${firstGap?counts[firstGap-1][0]:"Pre-A1"}. Add ${counts[firstGap][0]} questions.</div>`:""}
    ${few.length?`<p class="muted small">Levels with fewer than 4 questions (${few.join(", ")}) give a less reliable level. 5–10 per level is a good aim.</p>`:""}
-   <div class="actions"><button class="primary">Save</button>${!taken&&!used?`<button type="button" class="outline danger" data-act="cfdelform" data-f="${f.id}">Delete this test</button>`:""}</div></form>`;
+   <div class="actions cf-fact"><button class="primary">Save</button>${!taken&&!used?`<button type="button" class="outline danger" data-act="cfdelform" data-f="${f.id}">Delete this test</button>`:""}${cfPubBtns(f,cs)}</div></form>`;
  const tools=taken?`<div class="notice small">${f.taken} student${f.taken>1?"s have":" has"} taken this test, so its questions are locked. You can still correct an answer, a level or a skill: open a question and press Edit. Everyone is then re-marked.</div>`
   :`<div class="card cf-tools"><h3>Add questions</h3><div class="actions">
     <button type="button" class="primary" data-act="cfedit" data-f="${f.id}" data-i="new">${ti("pencil",16)} Add a question</button>
@@ -3733,6 +3737,15 @@ CHG.cfimport=async el=>{const file=el.files?.[0];if(!file)return;const fm=CF.rep
  if(!confirm(`Import ${rows.length} question${rows.length===1?"":"s"} from "${file.name}"?${fm.questions.length?` This replaces the ${fm.questions.length} question${fm.questions.length===1?"":"s"} now in the test.`:""}`)){el.value="";return}
  const n=await rpc("tamil_cefr_import",{p_activity:fm.id,p_qs:rows.map(x=>x[0]),p_ks:rows.map(x=>x[1])});CF.rep=null;toast(`Imported ${n} questions.`);render()};
 Object.assign(ACT,{
+ async cfpub(el){const id=el.dataset.f,st=el.dataset.st,on=el.dataset.on==="1",rep=CF.rep,cs=rep?.settings||{},fm=rep?.forms.find(x=>x.id===id);if(!fm)return;
+  const fe=el.closest("form");if(fe){const d=new FormData(fe),args={p_id:id,p_title:String(d.get("title")||"").trim()||fm.title,p_skill:d.get("skill")??(fm.skill||""),p_intro:String(d.get("intro")||""),p_drop_other:false};
+   if(args.p_title!==fm.title||args.p_skill!==(fm.skill||"")||args.p_intro!==(fm.intro||"")){const r=await db.rpc("tamil_cefr_form",args);if(r.error)return toast(r.error.message&&/other skills/.test(r.error.message)?"Press Save first to choose which questions to keep for this skill.":v19msg(r.error))}}
+  if(on){if(!fm.questions.length)return toast("Add questions before publishing this test.");
+   const other=st==="pre"?cs.post_form:cs.pre_form;if(other===id)return toast(`This test is already the ${st==="pre"?"post":"pre"}-test. Use a different test for the ${st}-test.`);
+   if(!confirm(`Publish "${fm.title}" as the ${st}-test? Students will see it on their home page now.`))return}
+  const o={updated_at:new Date().toISOString()};o[st+"_open"]=on;if(on)o[st+"_form"]=id;
+  const r=await db.from("tamil_cefr_settings").update(o).eq("id",1);if(r.error)return toast(v19msg(r.error));
+  CF.rep=null;toast(on?`Published. Students can now take the ${st}-test.`:`Unpublished. Students can no longer start the ${st}-test.`);render()},
  async cfnew(){const id=await rpc("tamil_cefr_form",{p_id:null,p_title:"New level test",p_skill:"",p_intro:"Choose the best answer for every question. The questions start easy and get harder.",p_drop_other:false});CF.rep=null;toast("New test made. Give it a title and choose the skill it checks.");setR({ts:"cefr",cv:"questions",cf:id})},
  async cfdelform(el){if(!confirm("Delete this test and its questions?"))return;await rpc("tamil_cefr_delete_form",{p_activity:el.dataset.f});CF.rep=null;toast("Deleted.");setR({ts:"cefr",cv:"questions"})},
  async cfdelq(el){if(!confirm(`Delete question ${+el.dataset.i+1}?`))return;await rpc("tamil_cefr_delete_item",{p_activity:el.dataset.f,p_idx:+el.dataset.i});CF.rep=null;toast("Deleted.");render()},

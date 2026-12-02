@@ -1115,6 +1115,7 @@ button.tmc:hover{border-color:#c9c4ff;box-shadow:0 6px 16px rgba(25,33,58,.06)}
 /* v21b: setting the level test */
 .cf-fhead .form-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
 .cf-fmeta{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.cf-fact{align-items:center}.cf-pubwrap{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end}.cf-pub{background:linear-gradient(135deg,#6558d3,#13a99b);color:#fff;box-shadow:0 6px 16px rgba(101,88,211,.28)}.cf-live{font-size:13px;font-weight:700;color:#16816e}
 .cf-tools h3{margin:0 0 8px}
 .cf-tools .actions{flex-wrap:wrap}
 .cf-file{display:inline-flex;align-items:center;gap:6px;cursor:pointer;border:1px solid var(--line);border-radius:12px;padding:9px 14px;font-weight:700;font-size:14px;background:#fff;color:var(--ink)}
