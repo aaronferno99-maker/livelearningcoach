@@ -327,3 +327,14 @@ begin
   end loop;
   return public.tamil_cefr_import(t.id,qs,ks);
 end $$;
+
+-- ================================================================ 6. tighten: fixed search path, no access for visitors who are not signed in
+alter function public.cefr_from(jsonb,numeric) set search_path=public;
+alter function public.tamil_cefr_check(jsonb,jsonb) set search_path=public;
+revoke all on function public.tamil_cefr_after_done() from public,anon,authenticated;
+revoke execute on function public.tamil_cefr_consent(),public.tamil_cefr_state(),public.tamil_cefr_report(),public.tamil_cefr_regrade(),
+  public.tamil_cefr_form(uuid,text,text,text,boolean),public.tamil_cefr_import(uuid,jsonb,jsonb),public.tamil_cefr_save_item(uuid,int,jsonb,jsonb),
+  public.tamil_cefr_delete_item(uuid,int),public.tamil_cefr_delete_form(uuid),public.tamil_cefr_copy(uuid,uuid) from public,anon;
+grant execute on function public.tamil_cefr_consent(),public.tamil_cefr_state(),public.tamil_cefr_report(),public.tamil_cefr_regrade(),
+  public.tamil_cefr_form(uuid,text,text,text,boolean),public.tamil_cefr_import(uuid,jsonb,jsonb),public.tamil_cefr_save_item(uuid,int,jsonb,jsonb),
+  public.tamil_cefr_delete_item(uuid,int),public.tamil_cefr_delete_form(uuid),public.tamil_cefr_copy(uuid,uuid) to authenticated;
