@@ -44,7 +44,13 @@ const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 let selectedSkill="Listening",skillMarks={};let user=null,profile=null,sp=null,settings={phase:"pre",week:1,rubric:{}},S={page:"home",tab:"",test:null,skill:null},mine=null,synthetic=false,channel=null,sessionNow=null,rec={};
 const toast=m=>{const t=$("toast");t.textContent=m;t.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display="none",3200)};
 async function ok(p){const r=await p;if(r.error){toast(r.error.message);throw r.error}return r.data}
-const role=()=>profile?.role||null;
+const role=()=>{const r=profile?.role||null;return r&&TV_ROLES.includes(r)&&tvOn()?"tamil":r};
+const realRole=()=>profile?.role||null;
+/* v27: researcher / professor viewing the Tamil General English Portal with their own account (no new registration) */
+const TV_ROLES=["researcher","teacher"];
+function tvOn(){try{return sessionStorage.getItem("llc_tview")==="1"}catch{return false}}
+function tvSet(on){try{on?sessionStorage.setItem("llc_tview","1"):sessionStorage.removeItem("llc_tview")}catch{}}
+const tview=()=>tvOn()&&TV_ROLES.includes(profile?.role);
 const pct1=x=>x==null?"-":Math.round(x)+"%";
 const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
 const sd=a=>{if(a.length<2)return null;const m=mean(a);return Math.sqrt(a.reduce((s,x)=>s+(x-m)**2,0)/(a.length-1))};
@@ -2495,7 +2501,7 @@ const _profileTab19=profileTab0;profileTab0=async function(){if(role()!=="tamil"
 
 /* ---------- Join live page: Tamil students log in or register just below the live quiz box ---------- */
 function tamilAuthCard(){const reg=S.tm==="register",f=(n,l,t="text",x="")=>`<label>${l}<input name="${n}" type="${t}" ${x}></label>`;
- const login=`<form data-form="tlogin" class="stack"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button class="primary">Log in</button><p class="small"><a href="#" data-act="nav" data-k="forgot">Forgot password?</a></p></form>`;
+ const login=`<form data-form="tlogin" class="stack"><label>Email<input name="email" type="email" required autocomplete="username"></label><label>Password<input name="password" type="password" required autocomplete="current-password"></label><button class="primary">Log in</button><p class="small"><a href="#" data-act="nav" data-k="forgot">Forgot password?</a></p><p class="muted small" style="margin:0">Researcher or professor? Log in here with your usual account to see the portal as students do. No registration needed.</p></form>`;
  const register=`<form data-form="tregister" class="stack"><div class="form-grid">${f("full_name","Full name","text",'required data-pwsrc="1" autocomplete="name"')}${f("roll_no","Roll number","text",'required maxlength="20" autocapitalize="characters" placeholder="e.g. 25UTA104"')}
   ${f("department","Department / course","text",'required value="B.A. Tamil"')}<label>Year<select name="year" required><option value="">Select</option><option value="1">I Year</option><option value="2">II Year</option><option value="3">III Year</option></select></label>
   ${f("email","Email address","email",'required autocomplete="email"')}${f("mobile","Mobile number","tel",'required inputmode="tel" autocomplete="tel" maxlength="16" placeholder="e.g. 98765 43210"')}${f("birth_year","Year of birth","number",'required min="1980" max="2012" data-pwsrc="1" placeholder="e.g. 2006"')}</div>
@@ -2508,6 +2514,7 @@ const _joinPage19=joinPage;joinPage=function(inApp){const h=_joinPage19(inApp);r
 const tmOut=async msg=>{await db.auth.signOut();user=null;profile=null;sp=null;buildNav();toast(msg)};
 Object.assign(FORM,{
  async tlogin(f,d){const r=await db.auth.signInWithPassword({email:String(d.get("email")).trim(),password:d.get("password")});if(r.error)return toast(r.error.message);await loadUser();
+  if(TV_ROLES.includes(realRole())){tvSet(true);RUN.st=null;S.r=null;go("app","thome");return setTimeout(()=>toast(`Signed in as ${ROLE_NAME[realRole()]}: you are seeing the Tamil portal as students see it.`),400)}
   if(role()!=="tamil")return tmOut(role()==="student"?"This is a research student account. Please use the Student portal.":"This account is not a Tamil student account. Please use your own portal.");
   go("app","thome")},
  async tregister(f,d){const meta={portal:"tamil"};["full_name","roll_no","department","year"].forEach(k=>meta[k]=String(d.get(k)||"").trim());meta.roll_no=meta.roll_no.toUpperCase();
@@ -3962,6 +3969,40 @@ ACT.tmmobadd=()=>{RUN.st=null;S.tab="profile";S.r=null;buildNav();render();setTi
 /* ---------- v26: landing page as a professional English forum ---------- */
 ACT.ldskill=el=>{if(typeof selectedSkill!=="undefined")selectedSkill=el.dataset.k;go("framework")};
 ACT.ldcoach=()=>{document.getElementById("chatbotToggle")?.click()};
+
+/* ---------- v27: researcher / professor in the Tamil portal with their own account ----------
+   They log in through the Tamil login box with their usual email and password (no registration).
+   They see everything students see; tests open as a preview and nothing is saved, so students' results stay clean. */
+{
+ // other logins always start outside the Tamil student view
+ ["login","staff","staffnew","tregister"].forEach(k=>{const f=FORM[k];if(f)FORM[k]=async(...a)=>{tvSet(false);return f(...a)}});
+ if(db)db.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT")tvSet(false)});
+ // the quiz, assessment and level test open as a preview with the answer key, nothing recorded
+ const _open=RUN.open;
+ RUN.open=async function(a,ctx,conf){if(!tview())return _open.call(RUN,a,ctx,conf);
+  const [act,k]=await Promise.all([ok(db.from("activities").select("*").eq("id",a.id).single()),ok(db.from("activity_keys").select("keys").eq("activity_id",a.id).maybeSingle())]);
+  RUN.st={phase:"q",preview:true,tview:true,act,keys:k?.keys||[],learn:true,i:0,ans:{},fb:{},ctx};setR({...R(),view:"run"});
+  setTimeout(()=>toast("Preview: answers are checked but not saved."),300)};
+ const _fin=ACT.qfinish;
+ ACT.qfinish=async function(...a){if(RUN.st?.tview){RUN.st=null;setR({});return toast("Preview finished. Nothing was saved.")}return _fin.apply(this,a)};
+ // writing tasks, consent and other saves: only for Tamil student accounts
+ const WRITES=new Set(["start_activity","answer_question","finish_activity","tamil_task_save","tamil_cefr_consent"]);
+ if(db){const _rpc=db.rpc.bind(db);db.rpc=(n,a,o)=>tview()&&WRITES.has(n)?Promise.resolve({data:null,error:{message:"You are viewing the portal as staff, so nothing is saved. Only Tamil student accounts can submit work."}}):_rpc(n,a,o)}
+ // a band on every page of the student view, with the way back
+ const _nav=buildNav;
+ buildNav=function(){_nav();let b=document.getElementById("tvBar");
+  if(user&&tview()){if(!b){b=document.createElement("div");b.id="tvBar";b.setAttribute("role","status");
+    b.style.cssText="position:sticky;top:0;z-index:60;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px 14px;background:#13A99B;color:#fff;font-size:14px;font-weight:600";
+    document.body.prepend(b)}
+   b.innerHTML=`<span>${ROLE_NAME[realRole()]} view of the Tamil General English Portal · nothing you do here is saved</span><button type="button" data-act="tvexit" style="background:#fff;color:#0e7d73;border:0;border-radius:999px;padding:5px 14px;font-weight:700;cursor:pointer">Back to ${ROLE_NAME[realRole()].toLowerCase()} portal</button>`;
+   const w=$("who");if(w)w.textContent=`${profile?.full_name||user.email} · ${ROLE_NAME[realRole()]} (student view)`}
+  else if(b)b.remove()};
+ ACT.tvexit=()=>{tvSet(false);RUN.st=null;S={page:"app",tab:homeTab(),r:null};render();window.scrollTo(0,0)};
+ ACT.tventer=()=>{tvSet(true);RUN.st=null;S={page:"app",tab:"thome",r:null};render();window.scrollTo(0,0)};
+ // and a button in the staff Tamil portal tab to open the student view directly
+ const _adm=TAB.tamil;
+ if(_adm)TAB.tamil=async(...a)=>{const h=await _adm(...a);return `<div class="actions" style="margin:0 0 12px;justify-content:flex-end"><button type="button" class="outline" data-act="tventer">Open the student view</button></div>`+h};
+}
 
 (async function init(){
  if(!db){$("app").innerHTML='<div class="notice">Could not load the Supabase library. Check your internet connection.</div>';return}
