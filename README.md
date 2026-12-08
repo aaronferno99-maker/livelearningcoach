@@ -103,3 +103,10 @@ Supabase → SQL Editor → paste `database/schema_v17.sql` → Run. Quizzes hos
 - **Tamil portal → Students → Acceptance**: new registrations wait on a waiting page until you accept them (one by one, selected, or all waiting). The waiting page opens by itself once accepted.
 - **One device at a time**: a new login signs the older device out within seconds of its next action (or two minutes).
 - **Tamil portal → K-level data**: average score and completion per K level, where the students are, score bands, units × K levels, a student table (all levels, or one level item by item), CSV downloads. Quiz score: first or best attempt; writing tasks count once reviewed (score × 10).
+
+## v29 (8 Dec 2026): time limits, students' level hidden
+`database/schema_v29.sql` is already applied on the live database (safe to run again).
+- **Time limit for every test**: *My library* editor → Settings → **Time limit in minutes** (quizzes and reading tests); *Level test (CEFR)* → the test's title box → **Time limit in minutes**. Empty = no limit.
+  Students see a countdown (orange in the last minute, red in the last 10 seconds). At 0:00 the test submits itself with the answers given; unanswered questions count as wrong. The clock starts when the attempt starts on the server, so closing or reloading the page does not reset it. Answers after the time are refused.
+- **One attempt**: pre-tests, post-tests, assessments, unit tests and level tests allow one attempt only; reopening continues the same attempt and the same clock.
+- **Students' CEFR level** is now hidden. Switch it on or off under *Tamil portal → K-level locks → Settings → Show students their English level* (or in Level test (CEFR) → Settings).

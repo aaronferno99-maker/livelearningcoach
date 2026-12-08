@@ -1311,3 +1311,14 @@ details.tmu-fold>.tmc-list{padding:10px 2px 6px}
 .v28-gt button.v28-g{background:#eceef3!important;color:#6c7488!important;box-shadow:none}
 .v28-gt button.v28-g.on{background:#13a99b!important;color:#fff!important}
 .v28-gt .v28-rowb{min-width:76px;white-space:nowrap}
+
+/* ---------- v29: test timer ---------- */
+.v29-timer{position:sticky;top:8px;z-index:30;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border-radius:14px;background:#efedff;color:#3f3596;border:1px solid #d6d1fa;box-shadow:0 6px 18px #19213a14}
+.v29-timer b{font:800 24px 'DM Sans',sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.5px}
+.v29-timer small{color:#5b5f86;font-size:12px}
+.v29-timer.warn{background:#fff2e2;color:#a85b0e;border-color:#f6d3a6}
+.v29-timer.last{background:#fde3dc;color:#b4452f;border-color:#f5b9aa;animation:v29blink 1s steps(2) infinite}
+@keyframes v29blink{50%{opacity:.75}}
+.v29-tl{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:13px;color:#5b6378}
+.v29-done{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+@media(prefers-reduced-motion:reduce){.v29-timer.last{animation:none}}

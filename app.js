@@ -4277,6 +4277,75 @@ ACT.ldcoach=()=>{document.getElementById("chatbotToggle")?.click()};
  const _r2=render;render=async function(...a){const x=await _r2.apply(this,a);if(S.page==="app"&&S.tab==="tamil")_after28();return x};
 }
 
+/* ---------- v29: a time limit for every test (auto-submit), students' level hidden unless the researcher shows it ----------
+   Server side: database/schema_v29.sql (already applied). The clock runs from the attempt's start on the server,
+   so closing or reloading the page does not give extra time; when it reaches 0:00 the test submits itself. */
+{
+ /* 1. the editor (My library): time limit for quizzes and reading tests */
+ const _newED29=newED;
+ newED=function(...a){_newED29(...a);if(ED?.data)ED.data.time_limit="";return ED};
+ const _loadED29=loadED;
+ loadED=async function(id){await _loadED29(id);try{const r=await db.from("activities").select("time_limit").eq("id",id).maybeSingle();if(ED?.data)ED.data.time_limit=r.data?.time_limit??""}catch(e){if(ED?.data)ED.data.time_limit=""}};
+ const _edPage29=editorPage;
+ editorPage=function(...a){const h=_edPage29(...a),d=ED?.data;if(!d||!["quiz","reading"].includes(d.kind))return h;
+  const f=`<label>Time limit in minutes<input data-ed="time_limit" type="number" inputmode="numeric" min="1" max="300" step="1" value="${esc(d.time_limit??"")}" placeholder="No time limit"><small class="muted">The test submits itself when the time is up. Leave empty for no limit.</small></label>`;
+  return h.replace('<label>Order in the list<input data-ed="sort"',f+'<label>Order in the list<input data-ed="sort"')};
+
+ /* 2. the level test (CEFR): time limit beside the title */
+ const _cfAdmin29=cfAdmin;
+ cfAdmin=async function(...a){const h=await _cfAdmin29(...a);if(!h.includes('data-form="cfformset"'))return h;
+  let T={};try{const r=await db.from("activities").select("id,time_limit").eq("purpose","tamil_cefr");(r.data||[]).forEach(x=>T[x.id]=x.time_limit)}catch(e){}
+  return h.replace(/(<form data-form="cfformset" data-id="([^"]+)"[\s\S]*?)(<label>Instructions for students)/,(m,pre,id,lab)=>pre+`<label>Time limit in minutes<input name="time_limit" type="number" inputmode="numeric" min="1" max="300" value="${T[id]??""}" placeholder="No time limit"><small class="muted">The test submits itself when the time is up. Leave empty for no limit.</small></label>`+lab)};
+ const _cfSet29=FORM.cfformset;
+ FORM.cfformset=async function(f,d){const v=String(d.get("time_limit")??"").trim(),m=v===""?null:Math.round(+v);
+  if(d.has("time_limit")){if(m!=null&&!(m>=1&&m<=300))return toast("The time limit must be between 1 and 300 minutes, or empty.");
+   const r=await db.rpc("activity_set_time",{p_id:f.dataset.id,p_minutes:m});if(r.error)return toast(r.error.message)}
+  return _cfSet29.call(this,f,d)};
+
+ /* 3. the timer while a student takes a test */
+ let TICK=null;
+ const left=s=>Math.max(0,Math.ceil((s.deadline-Date.now())/1000));
+ const mmss=t=>`${Math.floor(t/60)}:${String(t%60).padStart(2,"0")}`;
+ function armTimer(s){const a=s.act;
+  if(s.deadline||s.preview||s.tview||!a?.time_limit||!a.started_at||!a.server_now)return;
+  s.deadline=Date.now()+(Date.parse(a.started_at)+a.time_limit*60000-Date.parse(a.server_now))}
+ function tick(){const s=RUN.st;
+  if(!s||s.phase!=="q"||!s.deadline){clearInterval(TICK);TICK=null;return}
+  const t=left(s),el=$("v29Tv");
+  if(el){el.textContent=mmss(t);const box=$("v29T");box?.classList.toggle("warn",t<=60);box?.classList.toggle("last",t<=10)}
+  if(t<=0)autoSubmit()}
+ async function autoSubmit(){const s=RUN.st;if(!s||s.phase!=="q"||s.autoBusy)return;s.autoBusy=true;clearInterval(TICK);TICK=null;
+  try{speechSynthesis.cancel()}catch{}
+  const a=s.act,n=a.questions.length;let payload=null;
+  if(!s.learn){payload=[];for(let i=0;i<n;i++){const v=s.ans[i];payload.push(v==null||(Array.isArray(v)&&v.some(x=>x==null))?null:v)}}
+  const r=await db.rpc("finish_activity",{p_attempt:s.attempt,p_answers:payload});
+  if(r.error){s.autoBusy=false;toast("Time is up. Saving your answers… ("+r.error.message+")");setTimeout(autoSubmit,4000);return}
+  lsDel(RUN.key());s.phase="result";s.res=r.data;s.timedOut=true;
+  if(a.purpose==="tamil_cefr"){try{await cfLoad()}catch(e){}}
+  render();window.scrollTo(0,0);setTimeout(()=>toast("Time is up. Your test was submitted automatically."),300)}
+ const _quiz29=RUN.quiz;
+ RUN.quiz=function(...x){const s=RUN.st,h=_quiz29.apply(RUN,x),a=s?.act;
+  if(!a?.time_limit)return h;
+  if(s.preview||s.tview)return `<div class="v29-tl">${ti("clock",16)} Time limit: <b>${a.time_limit} minute${a.time_limit===1?"":"s"}</b>. Students see a countdown; the test submits itself at 0:00.</div>`+h;
+  armTimer(s);if(!s.deadline)return h;
+  const t=left(s);if(!TICK)TICK=setInterval(tick,1000);if(t<=0)setTimeout(autoSubmit,200);
+  return `<div class="v29-timer ${t<=60?"warn":""}" id="v29T" role="timer" aria-live="off"><span class="v29-ic">${ti("clock",18)}</span><b id="v29Tv">${mmss(t)}</b><small>left · ${a.time_limit} min test · it submits itself at 0:00</small></div>`+h};
+ // the result page says when the clock submitted the test
+ const _res29=RUN.result;
+ RUN.result=function(...x){const h=_res29.apply(RUN,x);return RUN.st?.timedOut?`<div class="notice v29-done">${ti("clock",16)} Time was up, so your test was submitted automatically with the answers you had given.</div>`+h:h};
+
+ /* 4. the student's level: hidden unless the researcher shows it */
+ const _locks29=TAB.tamil;
+ TAB.tamil=async(...a)=>{let h=await _locks29(...a);const r=R()||{};if(r.ts!=="klock")return h;
+  let show=false;try{const q=await db.from("tamil_cefr_settings").select("show_level").eq("id",1).maybeSingle();show=!!q.data?.show_level}catch(e){}
+  const can=realRole()==="researcher";
+  const tog=`<button type="button" class="v28-tog ${show?"on":""}" data-act="v29lvl" data-v="${show?0:1}" ${can?"":"disabled"} aria-pressed="${show}"><span class="v28-sw" aria-hidden="true"><i></i></span><span><b>Show students their English level</b><small>${show?"On: students see their CEFR level after the level test and on their home page.":"Off: students never see their level. You always see it in Level test (CEFR)."}</small></span></button>`;
+  return h.replace('<div class="v28-togs">','<div class="v28-togs">'+tog)};
+ ACT.v29lvl=async el=>{const on=el.dataset.v==="1";const r=await db.from("tamil_cefr_settings").update({show_level:on,updated_at:new Date().toISOString()}).eq("id",1).select("show_level");
+  if(r.error)return toast(r.error.message);if(!r.data?.length)return toast("Could not save. Only the researcher can change this.");
+  toast(on?"Students can now see their level.":"Students' level is hidden.");render()};
+}
+
 (async function init(){
  if(!db){$("app").innerHTML='<div class="notice">Could not load the Supabase library. Check your internet connection.</div>';return}
  try{await loadUser()}catch(e){console.error(e)}
