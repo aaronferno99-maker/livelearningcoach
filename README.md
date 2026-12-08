@@ -110,3 +110,14 @@ Supabase → SQL Editor → paste `database/schema_v17.sql` → Run. Quizzes hos
   Students see a countdown (orange in the last minute, red in the last 10 seconds). At 0:00 the test submits itself with the answers given; unanswered questions count as wrong. The clock starts when the attempt starts on the server, so closing or reloading the page does not reset it. Answers after the time are refused.
 - **One attempt**: pre-tests, post-tests, assessments, unit tests and level tests allow one attempt only; reopening continues the same attempt and the same clock.
 - **Students' CEFR level** is now hidden. Switch it on or off under *Tamil portal → K-level locks → Settings → Show students their English level* (or in Level test (CEFR) → Settings).
+
+## v30 (8 Dec 2026): accessibility, show password, refresh, notification fix
+`database/schema_v30.sql` is already applied (safe to run again).
+- **Notifications on laptops**: the side menu clipped the panel, so the bell seemed dead. The panel now opens on top of the page; Esc closes it.
+- **Show password**: an eye button in every password box.
+- **Refresh** button at the top of every Tamil portal page (students and staff): loads the latest data, and the newest version of the site if one was published. Shortcut Alt + R.
+- **Accessibility** (button on every Tamil portal page, a hidden "Skip to main content" link, Alt + A anywhere):
+  read questions aloud (English voice of the phone/computer, slow/normal/fast), read the whole page aloud (Alt + P),
+  larger text, high contrast, less movement, strong focus outlines, keyboard answering in tests (1–4 / A–D, N, P, R repeat, T passage, Q time left),
+  spoken announcements for page changes, right/wrong feedback, and 5 min / 1 min / 10 s left, and **Speak to type** microphone buttons under writing boxes (Chrome/Edge/Android).
+- **Support and extra time**: students tick "I am visually impaired…" at registration or send a request from Accessibility; the researcher sees them in Tamil portal → Students → Accessibility support and gives +25 %, +50 % or double time. The server applies it to every timed test.

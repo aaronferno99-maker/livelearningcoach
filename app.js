@@ -4308,7 +4308,7 @@ ACT.ldcoach=()=>{document.getElementById("chatbotToggle")?.click()};
  const mmss=t=>`${Math.floor(t/60)}:${String(t%60).padStart(2,"0")}`;
  function armTimer(s){const a=s.act;
   if(s.deadline||s.preview||s.tview||!a?.time_limit||!a.started_at||!a.server_now)return;
-  s.deadline=Date.now()+(Date.parse(a.started_at)+a.time_limit*60000-Date.parse(a.server_now))}
+  s.deadline=Date.now()+(Date.parse(a.started_at)+a.time_limit*60000*(+a.time_factor||1)-Date.parse(a.server_now))}
  function tick(){const s=RUN.st;
   if(!s||s.phase!=="q"||!s.deadline){clearInterval(TICK);TICK=null;return}
   const t=left(s),el=$("v29Tv");
@@ -4329,7 +4329,7 @@ ACT.ldcoach=()=>{document.getElementById("chatbotToggle")?.click()};
   if(s.preview||s.tview)return `<div class="v29-tl">${ti("clock",16)} Time limit: <b>${a.time_limit} minute${a.time_limit===1?"":"s"}</b>. Students see a countdown; the test submits itself at 0:00.</div>`+h;
   armTimer(s);if(!s.deadline)return h;
   const t=left(s);if(!TICK)TICK=setInterval(tick,1000);if(t<=0)setTimeout(autoSubmit,200);
-  return `<div class="v29-timer ${t<=60?"warn":""}" id="v29T" role="timer" aria-live="off"><span class="v29-ic">${ti("clock",18)}</span><b id="v29Tv">${mmss(t)}</b><small>left · ${a.time_limit} min test · it submits itself at 0:00</small></div>`+h};
+  return `<div class="v29-timer ${t<=60?"warn":""}" id="v29T" role="timer" aria-live="off"><span class="v29-ic">${ti("clock",18)}</span><b id="v29Tv">${mmss(t)}</b><small>left · ${a.time_limit} min test${+a.time_factor>1?` + extra time (${Math.round((a.time_factor-1)*100)}%)`:""} · it submits itself at 0:00</small></div>`+h};
  // the result page says when the clock submitted the test
  const _res29=RUN.result;
  RUN.result=function(...x){const h=_res29.apply(RUN,x);return RUN.st?.timedOut?`<div class="notice v29-done">${ti("clock",16)} Time was up, so your test was submitted automatically with the answers you had given.</div>`+h:h};
@@ -4344,6 +4344,193 @@ ACT.ldcoach=()=>{document.getElementById("chatbotToggle")?.click()};
  ACT.v29lvl=async el=>{const on=el.dataset.v==="1";const r=await db.from("tamil_cefr_settings").update({show_level:on,updated_at:new Date().toISOString()}).eq("id",1).select("show_level");
   if(r.error)return toast(r.error.message);if(!r.data?.length)return toast("Could not save. Only the researcher can change this.");
   toast(on?"Students can now see their level.":"Students' level is hidden.");render()};
+}
+
+/* ---------- v30: accessibility for visually impaired students, show password, refresh button, notification panel fix ----------
+   Server side: database/schema_v30.sql (already applied): student_access (extra time granted by the researcher). */
+{
+ /* 1. notification panel: on laptops the side menu (blur + overflow hidden) clipped the panel, so it opened unseen.
+       Move it to the page body when it opens; Esc closes it and returns focus to the bell. */
+ const _nbOpen30=nbOpen;
+ nbOpen=function(...a){const p=$("bellPanel");
+  if(p&&!p.parentElement.classList.contains("bellportal")){const w=document.createElement("div");w.className="bellwrap bellportal";document.body.appendChild(w);w.appendChild(p)}
+  _nbOpen30.apply(this,a);const q=$("bellPanel");if(q){q.setAttribute("role","dialog");q.setAttribute("aria-label","Notifications");q.tabIndex=-1;setTimeout(()=>q.focus({preventScroll:true}),30)}};
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&typeof NB!=="undefined"&&NB.open){nbClose();$("bellBtn")?.focus()}});
+
+ /* 2. show password: an eye button on every password box */
+ const EYE='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+ const EYEX='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.3 4.2M6.1 6.1C3.5 7.9 2 12 2 12s3.5 7 10 7a9.6 9.6 0 0 0 4.9-1.3"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+ function pwEnhance(root=document){root.querySelectorAll('input[type="password"]:not([data-pwx])').forEach(inp=>{inp.dataset.pwx="1";
+  const w=document.createElement("span");w.className="pwx";inp.parentNode.insertBefore(w,inp);w.appendChild(inp);
+  const b=document.createElement("button");b.type="button";b.className="pwx-btn";b.dataset.act="pwx";b.setAttribute("aria-label","Show password");b.setAttribute("aria-pressed","false");b.title="Show password";b.innerHTML=EYE;w.appendChild(b)})}
+ ACT.pwx=el=>{const inp=el.parentElement.querySelector("input");if(!inp)return;const show=inp.type==="password";inp.type=show?"text":"password";
+  el.setAttribute("aria-pressed",String(show));el.setAttribute("aria-label",show?"Hide password":"Show password");el.title=show?"Hide password":"Show password";el.innerHTML=show?EYEX:EYE;inp.focus()};
+
+ /* 3. accessibility settings (kept on this device) */
+ const AK="llc_a11y";let A={tts:false,rate:1,size:0,hc:false,rm:false};
+ try{A={...A,...JSON.parse(localStorage.getItem(AK)||"{}")}}catch(e){}
+ const saveA=()=>{try{localStorage.setItem(AK,JSON.stringify(A))}catch(e){}applyA()};
+ function applyA(){const h=document.documentElement.classList;h.toggle("a11y-lg",A.size===1);h.toggle("a11y-xl",A.size===2);h.toggle("a11y-hc",!!A.hc);h.toggle("a11y-rm",!!A.rm)}
+ applyA();
+ // skip link, live regions, toast announced to screen readers
+ const sk=document.createElement("div");sk.className="a11y-skip";
+ sk.innerHTML=`<a href="#app" class="a11y-sl" data-act="a11yskip">Skip to main content</a><button type="button" class="a11y-sl" data-act="a11y">Accessibility options (Alt + A)</button>`;
+ document.body.prepend(sk);
+ const live=document.createElement("div");live.id="a11yLive";live.className="sr-only";live.setAttribute("aria-live","polite");document.body.appendChild(live);
+ const liveA=document.createElement("div");liveA.id="a11yLiveA";liveA.className="sr-only";liveA.setAttribute("aria-live","assertive");document.body.appendChild(liveA);
+ const say=(m,urgent)=>{const el=urgent?liveA:live;el.textContent="";setTimeout(()=>{el.textContent=m},60)};
+ const tEl=$("toast");if(tEl){tEl.setAttribute("role","status");tEl.setAttribute("aria-live","polite")}
+ ACT.a11yskip=()=>{const h=document.querySelector("#app h1")||$("app");h.setAttribute("tabindex","-1");h.focus()};
+
+ /* read aloud (the phone's or computer's own voice: free, works offline in most browsers) */
+ const TTS=!!window.speechSynthesis;let VOICE=null;
+ const pickVoice=()=>{if(!TTS)return;const v=speechSynthesis.getVoices();VOICE=v.find(x=>/en[-_]IN/i.test(x.lang))||v.find(x=>/en[-_]GB/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang))||null};
+ if(TTS){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+ function speak(text,{queue=false}={}){if(!TTS||!text)return;if(!queue)speechSynthesis.cancel();
+  const parts=String(text).replace(/\s+/g," ").match(/[^.!?;:]{1,220}[.!?;:]?|\S{1,220}/g)||[];
+  parts.forEach(p=>{const u=new SpeechSynthesisUtterance(p.trim());if(VOICE)u.voice=VOICE;u.lang=VOICE?.lang||"en-IN";u.rate=A.rate||1;speechSynthesis.speak(u)})}
+ const stopSpeak=()=>{try{speechSynthesis.cancel()}catch(e){}};
+ function pageText(){const m=$("app");if(!m)return "";const c=m.cloneNode(true);
+  c.querySelectorAll(".tsd,.tsd-back,.tsd-open,.v30-bar,.palette,svg,script,style,[aria-hidden=true],.pwx-btn,.v30-mic").forEach(x=>x.remove());
+  return c.innerText.replace(/\n{2,}/g,". ").replace(/\n/g,". ")}
+ function qText(){const c=document.querySelector(".qcard");if(!c)return "";const k=c.cloneNode(true);
+  k.querySelectorAll(".palette,.actions,.bar,svg,[aria-hidden=true],.v30-mic").forEach(x=>x.remove());
+  k.querySelectorAll('[data-act="pick"]').forEach((b,i)=>{b.prepend(`Option ${String.fromCharCode(65+i)}: `);b.querySelectorAll(".l,.letter,.opt-l,b:first-child").forEach(x=>{if(/^[A-H]$/.test(x.textContent.trim()))x.remove()})});
+  const p=document.querySelector(".passage-body");
+  return (p?"There is a reading passage. Press T to hear it. ":"")+k.innerText.replace(/\n+/g,". ")}
+
+ /* the accessibility panel */
+ function a11yPanel(){let d=$("a11yDlg");if(!d){d=document.createElement("dialog");d.id="a11yDlg";d.className="a11y-dlg";d.setAttribute("aria-labelledby","a11yT");document.body.appendChild(d);
+   d.addEventListener("close",()=>{(V30.opener||$("app"))?.focus?.()})}
+  const tam=user&&realRole()==="tamil"&&!tview(),sr=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
+  const opt=(k,v,l)=>`<button type="button" class="a11y-opt ${A[k]===v?"on":""}" data-act="a11yset" data-k="${k}" data-v="${v}" aria-pressed="${A[k]===v}">${l}</button>`;
+  const tog=(k,t,s)=>`<button type="button" class="v28-tog ${A[k]?"on":""}" data-act="a11ytog" data-k="${k}" aria-pressed="${!!A[k]}"><span class="v28-sw" aria-hidden="true"><i></i></span><span><b>${t}</b><small>${s}</small></span></button>`;
+  d.innerHTML=`<div class="a11y-in"><div class="row"><h2 id="a11yT" style="margin:0">Accessibility</h2><span style="flex:1"></span><button type="button" class="outline" data-act="a11yclose">Close</button></div>
+   <p class="muted small">These settings stay on this phone or computer. Screen readers (TalkBack, VoiceOver, NVDA) work with every page.</p>
+   <div class="v28-togs">${TTS?tog("tts","Read questions aloud","Each test question and its options are read out when they appear. Press R to hear it again."):""}
+    ${tog("hc","High contrast","Black text on white, thick outlines.")}${tog("rm","Less movement","Stops animations.")}</div>
+   ${TTS?`<div class="a11y-grp" role="group" aria-label="Reading speed"><b>Reading speed</b>${opt("rate",.8,"Slow")}${opt("rate",1,"Normal")}${opt("rate",1.25,"Fast")}</div>`:""}
+   <div class="a11y-grp" role="group" aria-label="Text size"><b>Text size</b>${opt("size",0,"Normal")}${opt("size",1,"Large")}${opt("size",2,"Extra large")}</div>
+   ${TTS?`<div class="actions"><button type="button" class="primary" data-act="a11yread">Read this page aloud</button><button type="button" class="outline" data-act="a11ystop">Stop reading</button></div>`:""}
+   <details class="a11y-keys"><summary>Keyboard shortcuts</summary><ul class="small">
+    <li><b>Alt + A</b>: open this panel · <b>Alt + R</b>: refresh the Tamil portal · <b>Alt + P</b>: read the page aloud · <b>Esc</b>: stop reading</li>
+    <li>In a test: <b>1 2 3 4</b> or <b>A B C D</b> choose an option · <b>N</b> or <b>→</b> next · <b>P</b> or <b>←</b> previous · <b>R</b> read the question again · <b>T</b> read the passage · <b>Q</b> time left</li>
+    <li>Writing: press the <b>microphone</b> button beside a writing box and speak; press it again to stop.${sr?"":" (Your browser does not support speaking to type. Use Google Chrome.)"}</li></ul></details>
+   ${tam?`<form data-form="a11yreq" class="card stack a11y-req"><b>Do you need support?</b><p class="muted small">Tell your teacher (for example: "I am visually impaired", "I use a screen reader", "I need extra time"). Your teacher can give you extra time in tests.</p>
+    <label class="sr-only" for="a11yNeed">What support do you need?</label><textarea id="a11yNeed" name="needs" rows="2" maxlength="400" placeholder="I am visually impaired and use a screen reader."></textarea>
+    <div class="actions"><button class="primary">Send to my teacher</button></div><p class="small" id="a11yMine"></p></form>`:""}</div>`;
+  V30.opener=document.activeElement;if(!d.open)d.showModal();
+  if(tam)db.from("student_access").select("extra_time,needs,requested_at").eq("user_id",user.id).maybeSingle().then(r=>{const x=r.data,el=$("a11yMine");if(!x||!el)return;
+   el.textContent=(x.requested_at?"Your request was sent. ":"")+(+x.extra_time>1?`You have ${Math.round((x.extra_time-1)*100)}% extra time in timed tests.`:"")})}
+ const V30={opener:null,lastQ:null,lastFb:null,ann:{},kb:false,lastNav:""};
+ Object.assign(ACT,{
+  a11y(){a11yPanel()},
+  a11yclose(){$("a11yDlg")?.close()},
+  a11ytog(el){const k=el.dataset.k;A[k]=!A[k];saveA();if(k==="tts"&&!A.tts)stopSpeak();if(k==="tts"&&A.tts)speak("Questions will be read aloud.");a11yPanel()},
+  a11yset(el){const k=el.dataset.k;A[k]=+el.dataset.v;saveA();if(k==="rate")speak("This is the reading speed.");a11yPanel()},
+  a11yread(){$("a11yDlg")?.close();speak(pageText())},
+  a11ystop(){stopSpeak()}});
+ FORM.a11yreq=async(f,d)=>{const r=await db.rpc("access_request",{p_needs:String(d.get("needs")||"").trim()});if(r.error)return toast(r.error.message);
+  f.reset();toast("Sent. Your teacher will see your request.");a11yPanel()};
+
+ /* registration: "I am visually impaired" */
+ const _tac30=tamilAuthCard;
+ tamilAuthCard=function(...a){const h=_tac30.apply(this,a);if(S.tm!=="register")return h;
+  return h.replace('<button class="primary">Create my account',`<label class="a11y-regchk"><input type="checkbox" name="vi" value="1"> I am visually impaired or need reading support (your teacher will be told, so you can get help and extra time)</label><button class="primary">Create my account`)};
+ const _treg30=FORM.tregister;
+ FORM.tregister=async function(f,d,...x){const vi=d.get("vi")==="1";const r=await _treg30.call(this,f,d,...x);
+  if(vi&&user){try{await db.rpc("access_request",{p_needs:"Visually impaired / needs reading support (said at registration)"});A.tts=true;saveA()}catch(e){}}return r};
+
+ /* 4. refresh button and accessibility button on every Tamil portal page */
+ const bar=()=>`<div class="v30-bar"><button type="button" class="v30-b" data-act="v30refresh" title="Get the latest updates (Alt + R)">${ti("refresh",16)}<span>Refresh</span></button><button type="button" class="v30-b" data-act="a11y" title="Accessibility (Alt + A)">${ti("access",16)}<span>Accessibility</span></button>${TTS?`<button type="button" class="v30-b" data-act="a11yread" title="Read this page aloud (Alt + P)">${ti("speaker",16)}<span>Read aloud</span></button>`:""}</div>`;
+ TI.refresh='<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>';
+ TI.access='<circle cx="12" cy="4" r="2"/><path d="M4 8l8 2 8-2"/><path d="M12 10v5l-3 6M12 15l3 6"/>';
+ TI.speaker='<path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>';
+ TI.mic='<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>';
+ const _side30=tmSideWrap;
+ tmSideWrap=function(h,...x){const r=R()||{};const out=_side30.call(this,h,...x);if(r.view==="run")return out;
+  return out.includes('<div class="tmx-main">')?out.replace('<div class="tmx-main">','<div class="tmx-main">'+bar()):out.replace(/^(<div class="tmx[^"]*"[^>]*>)/,"$1"+bar())};
+ const _adm30=TAB.tamil;
+ TAB.tamil=async(...a)=>{const h=await _adm30(...a);return bar()+h};
+ ACT.v30refresh=async el=>{if(el){el.disabled=true;el.classList.add("spin")}
+  try{const t=await fetch("index.html?_="+Date.now(),{cache:"no-store"}).then(r=>r.text()),nv=(t.match(/app\.js\?v=(\d+)/)||[])[1],
+    cv=((document.querySelector('script[src*="app.js"]')?.getAttribute("src")||"").match(/v=(\d+)/)||[])[1];
+   if(nv&&cv&&nv!==cv){toast("Getting the newest version of the site…");setTimeout(()=>location.reload(),500);return}}catch(e){}
+  try{if(typeof CF!=="undefined")CF.rep=null}catch(e){}
+  try{if(user)nbPull()}catch(e){}
+  try{await render();toast("Updated just now.")}finally{const b=document.querySelector('[data-act="v30refresh"]');if(b){b.disabled=false;b.classList.remove("spin")}}};
+
+ /* 5. speaking to type: a microphone button beside writing boxes (Chrome, Edge, Android) */
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let REC=null,RECbox=null;
+ function micEnhance(root=document){if(!SR||!user||!["tamil","student"].includes(realRole())||tview())return;root.querySelectorAll("#app textarea:not([data-mic]):not([readonly]):not([disabled])").forEach(t=>{t.dataset.mic="1";
+  const b=document.createElement("button");b.type="button";b.className="v30-mic";b.dataset.act="v30mic";b.setAttribute("aria-label","Speak to type in this box");b.setAttribute("aria-pressed","false");b.innerHTML=`${ti("mic",18)}<span>Speak to type</span>`;
+  t.insertAdjacentElement("afterend",b)})}
+ const stopRec=()=>{try{REC?.stop()}catch(e){}};
+ ACT.v30mic=el=>{const box=el.previousElementSibling;if(!box||box.tagName!=="TEXTAREA")return;
+  if(REC&&RECbox===box){stopRec();return}stopRec();stopSpeak();
+  const r=new SR();r.lang="en-IN";r.continuous=true;r.interimResults=false;REC=r;RECbox=box;
+  el.classList.add("on");el.setAttribute("aria-pressed","true");el.querySelector("span").textContent="Listening… tap to stop";say("Listening. Speak now.",true);
+  r.onresult=e=>{let txt="";for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)txt+=e.results[i][0].transcript;
+   if(!txt)return;txt=txt.trim().replace(/\bfull stop\b/gi,".").replace(/\bcomma\b/gi,",").replace(/\bquestion mark\b/gi,"?").replace(/\bnew line\b/gi,"\n").replace(/\s+([.,?])/g,"$1");
+   const v=box.value;box.value=v+(v&&!/[\s\n]$/.test(v)?" ":"")+txt.charAt(0).toUpperCase()+txt.slice(1);box.dispatchEvent(new Event("input",{bubbles:true}))};
+  r.onerror=e=>{toast(e.error==="not-allowed"?"Allow the microphone for this site to speak to type.":"Could not hear you. Try again.")};
+  r.onend=()=>{if(REC===r){REC=null;RECbox=null}el.classList.remove("on");el.setAttribute("aria-pressed","false");const s=el.querySelector("span");if(s)s.textContent="Speak to type";say("Stopped listening.")};
+  try{r.start()}catch(e){toast("Could not start the microphone.")}};
+
+ /* 6. after every page draw: move focus for keyboard users, read questions, announce answers and time */
+ document.addEventListener("keydown",()=>{V30.kb=true},true);document.addEventListener("pointerdown",()=>{V30.kb=false},true);
+ function afterDraw(){pwEnhance();micEnhance();
+  const nav=S.page+"|"+S.tab+"|"+JSON.stringify(S.r||{});
+  if(nav!==V30.lastNav){V30.lastNav=nav;stopRec();const h=document.querySelector("#app h1");
+   if(h){if(V30.kb){h.setAttribute("tabindex","-1");h.focus({preventScroll:true})}say(h.textContent.trim())}}
+  const s=RUN.st;
+  if(s&&s.phase==="q"&&document.querySelector(".qcard")){const key=s.attempt+"|"+s.i;
+   if(key!==V30.lastQ){V30.lastQ=key;V30.lastFb=null;if(A.tts)setTimeout(()=>speak(qText()),150)}
+   const fb=document.querySelector(".qcard .fb"),fk=fb?key:null;
+   if(fk&&fk!==V30.lastFb){V30.lastFb=fk;const t=fb.innerText.replace(/\n+/g,". ");say(t,true);if(A.tts)speak(t)}}
+  else V30.lastQ=null}
+ const _render30=render;
+ render=async function(...a){const x=await _render30.apply(this,a);try{afterDraw()}catch(e){}return x};
+ new MutationObserver(()=>{clearTimeout(V30.mo);V30.mo=setTimeout(()=>{pwEnhance();micEnhance()},80)}).observe(document.body,{childList:true,subtree:true});
+ setInterval(()=>{const s=RUN.st;if(!s||s.phase!=="q"||!s.deadline)return;const t=Math.ceil((s.deadline-Date.now())/1000);
+  [[300,"5 minutes left"],[60,"1 minute left"],[10,"10 seconds left"]].forEach(([n,m])=>{const k=s.attempt+n;if(t<=n&&t>n-3&&!V30.ann[k]){V30.ann[k]=1;say(m,true);if(A.tts)speak(m,{queue:true})}})},1000);
+
+ /* keyboard shortcuts */
+ document.addEventListener("keydown",e=>{
+  const tag=(e.target.tagName||"").toLowerCase(),typing=["input","textarea","select"].includes(tag)||e.target.isContentEditable;
+  if(e.altKey&&!e.ctrlKey&&!e.metaKey){const k=e.key.toLowerCase();
+   if(k==="a"){e.preventDefault();return a11yPanel()}
+   if(k==="p"){e.preventDefault();return speak(pageText())}
+   if(k==="r"&&(S.tab||"").startsWith("t")){e.preventDefault();return ACT.v30refresh(document.querySelector('[data-act="v30refresh"]'))}}
+  if(e.key==="Escape"&&TTS&&speechSynthesis.speaking){stopSpeak();return}
+  if(typing||e.altKey||e.ctrlKey||e.metaKey||$("a11yDlg")?.open)return;
+  const s=RUN.st;if(!s||s.phase!=="q"||!document.querySelector(".qcard"))return;
+  const k=e.key.toLowerCase(),opts=[...document.querySelectorAll('.qcard [data-act="pick"]')];
+  let idx=-1;if(/^[1-9]$/.test(k))idx=+k-1;else if(/^[a-h]$/.test(k)&&!["n","p","r","t","q"].includes(k))idx=k.charCodeAt(0)-97;
+  if(idx>=0&&opts[idx]&&!opts[idx].disabled){e.preventDefault();opts[idx].click();say(`Option ${String.fromCharCode(65+idx)} chosen`);return}
+  if(k==="n"||e.key==="ArrowRight"){const b=document.querySelector('.qcard [data-act="qnext"],.qcard [data-act="qfinish"]');if(b&&b.dataset.act==="qnext"){e.preventDefault();b.click()}return}
+  if(k==="p"||e.key==="ArrowLeft"){const b=document.querySelector('.qcard [data-act="qprev"]');if(b&&!b.disabled){e.preventDefault();b.click()}return}
+  if(k==="r"){e.preventDefault();speak(qText());return}
+  if(k==="t"){const p=document.querySelector(".passage-body");if(p){e.preventDefault();speak(p.innerText)}return}
+  if(k==="q"&&s.deadline){e.preventDefault();const t=Math.max(0,Math.ceil((s.deadline-Date.now())/1000));const m=`${Math.floor(t/60)} minutes ${t%60} seconds left`;say(m,true);speak(m)}});
+
+ /* 7. researcher: support requests and extra time (Tamil portal → Students) */
+ const _stu30=tmStudents;
+ tmStudents=async function(){const [h,card]=await Promise.all([_stu30(),v30Support().catch(e=>"")]);return card+h};
+ async function v30Support(){const [ac,pr]=await Promise.all([db.from("student_access").select("*"),db.from("profiles").select("id,full_name,email,role").in("role",["tamil","student"]).order("full_name")]);
+  if(ac.error)return "";const P={};(pr.data||[]).forEach(p=>P[p.id]=p);const rows=(ac.data||[]).filter(x=>P[x.user_id]).sort((a,b)=>(b.requested_at||"").localeCompare(a.requested_at||""));
+  const can=realRole()==="researcher",F=[[1,"No extra time"],[1.25,"+25%"],[1.5,"+50%"],[2,"Double time"]];
+  const sel=(u,v)=>`<select data-chg="v30xt" data-u="${u}" aria-label="Extra time" ${can?"":"disabled"}>${F.map(([f,l])=>`<option value="${f}" ${Math.abs(+v-f)<.01?"selected":""}>${l}</option>`).join("")}</select>`;
+  const others=(pr.data||[]).filter(p=>p.role==="tamil"&&!rows.some(r=>r.user_id===p.id));
+  return `<div class="card stack v30-sup"><div><div class="eyebrow">ACCESSIBILITY SUPPORT</div><h3 style="margin:2px 0">${rows.filter(r=>r.requested_at).length} request${rows.filter(r=>r.requested_at).length===1?"":"s"} · ${rows.filter(r=>+r.extra_time>1).length} with extra time</h3></div>
+   <p class="muted small">Students who are visually impaired can tell you at registration or from the Accessibility button. Extra time stretches every timed test for that student (the server checks it).</p>
+   ${rows.length?`<div class="tm-scroll"><table><thead><tr><th>Name</th><th>What they said</th><th>Asked on</th><th>Extra time in tests</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(P[r.user_id].full_name||P[r.user_id].email)}</td><td>${esc(r.needs||"-")}</td><td>${r.requested_at?fmtDT(r.requested_at):"-"}</td><td>${sel(r.user_id,r.extra_time)}</td></tr>`).join("")}</tbody></table></div>`:`<div class="empty">No requests yet.</div>`}
+   ${can&&others.length?`<form data-form="v30xtadd" class="row" style="flex-wrap:wrap;gap:8px"><label class="sr-only" for="v30u">Student</label><select id="v30u" name="u" required><option value="">Give extra time to another student…</option>${others.map(p=>`<option value="${p.id}">${esc(p.full_name||p.email)}</option>`).join("")}</select>
+    <select name="f" aria-label="Extra time">${F.slice(1).map(([f,l])=>`<option value="${f}">${l}</option>`).join("")}</select><button class="soft">Give extra time</button></form>`:""}</div>`}
+ CHG.v30xt=async el=>{const r=await db.rpc("access_set",{p_user:el.dataset.u,p_factor:+el.value,p_needs:null});if(r.error)return toast(r.error.message);toast("Extra time saved.")};
+ FORM.v30xtadd=async(f,d)=>{const r=await db.rpc("access_set",{p_user:d.get("u"),p_factor:+d.get("f"),p_needs:null});if(r.error)return toast(r.error.message);toast("Extra time saved.");render()};
+
+ setTimeout(()=>{pwEnhance();micEnhance()},0);
 }
 
 (async function init(){
