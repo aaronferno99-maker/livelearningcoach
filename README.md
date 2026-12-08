@@ -94,3 +94,12 @@ Supabase → SQL Editor → paste `database/schema_v17.sql` → Run. Quizzes hos
 - Run `database/schema_v22.sql`, then `database/content_cefr_writing.sql` (both safe to re-run; already applied on the live database).
 - Level test: skill "writing". Multiple-choice writing questions are marked automatically; writing tasks (type `write`) are rated by the researcher A1–C2 under Level test → Rate writing (rubric shown). Writing level = median rating (lower middle if two); a writing-only test shows "waiting for rating" until every task is rated.
 - Tamil students: Library replaced by Progress (step buttons Read, Videos, Vocabulary, K1–K6, Unit test, Practical, Reflection, Other; done / in progress / to do). Units show a Videos step. Side bar "Recently added" can be minimised (remembered per device).
+
+## v28 (8 Dec 2026): K-level locks, acceptance, one device per student, K-level data
+`database/schema_v28.sql` is already applied on the live database (safe to run again).
+- **Tamil portal → K-level locks** (researcher): open or lock K1–K6 and the unit test, per unit, per level across all units, or everything at once. Everything starts locked.
+  Settings: *Students need my acceptance*, *One step after another* (book → K1 → … → K6 → unit test), *One device at a time*.
+- Students tap **I have finished reading** at the end of the unit book (the button wakes up on the last page). Locked items show a lock and the reason; the server refuses them too.
+- **Tamil portal → Students → Acceptance**: new registrations wait on a waiting page until you accept them (one by one, selected, or all waiting). The waiting page opens by itself once accepted.
+- **One device at a time**: a new login signs the older device out within seconds of its next action (or two minutes).
+- **Tamil portal → K-level data**: average score and completion per K level, where the students are, score bands, units × K levels, a student table (all levels, or one level item by item), CSV downloads. Quiz score: first or best attempt; writing tasks count once reviewed (score × 10).

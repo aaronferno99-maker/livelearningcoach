@@ -4004,6 +4004,279 @@ ACT.ldcoach=()=>{document.getElementById("chatbotToggle")?.click()};
  if(_adm)TAB.tamil=async(...a)=>{const h=await _adm(...a);return `<div class="actions" style="margin:0 0 12px;justify-content:flex-end"><button type="button" class="outline" data-act="tventer">Open the student view</button></div>`+h};
 }
 
+/* ---------- v28: K-level locks, "finished reading", acceptance, one device per student, K-level data ----------
+   Server side: database/schema_v28.sql (already applied on the live database).
+   Students: Read the unit book -> K1 -> K2 ... -> K6 -> Unit test. A K level opens only when the researcher has
+   opened it (Tamil portal -> K-level locks) AND the student has finished every step before it.
+   New Tamil students wait for the researcher's acceptance. A new login signs the older device out. */
+{
+ const KST=["Read","K1","K2","K3","K4","K5","K6","Unit test"],KGT=KST.slice(1);
+ const klab=s=>s==="Read"?"Reading the unit book":(LV[s]?.[1]||s);
+ TI.lock='<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>';
+ const V28={approved:null,kicked:false,timer:null,wt:null,rp:null};
+ const isTam=()=>!!user&&realRole()==="tamil"&&!tview();
+ const ELSE=/opened on another phone or computer/i,WAIT=/waiting for acceptance/i;
+
+ /* 1. every server call: notice "opened elsewhere" and "waiting for acceptance" */
+ if(db){const _r=db.rpc.bind(db);
+  db.rpc=(n,a,o)=>Promise.resolve(_r(n,a,o)).then(r=>{const m=r?.error?.message||"";
+   if(ELSE.test(m))setTimeout(v28Kicked,0);
+   else if(WAIT.test(m)&&V28.approved!==false&&isTam()){V28.approved=false;setTimeout(()=>render(),0)}
+   return r})}
+
+ /* 2. a fresh login or sign-up claims the account for this device */
+ if(db)["signInWithPassword","signUp"].forEach(k=>{const f=db.auth[k].bind(db.auth);
+  db.auth[k]=async(...a)=>{const r=await f(...a);
+   if(!r.error&&r.data?.session){try{const c=await db.rpc("tamil_claim_session");V28.approved=c.data?.tamil?!!c.data.approved:null}catch(e){}}
+   return r}});
+ if(db)db.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT"){V28.approved=null;clearInterval(V28.timer);V28.timer=null}});
+
+ async function v28Kicked(){if(V28.kicked)return;V28.kicked=true;clearInterval(V28.timer);V28.timer=null;
+  try{await db.auth.signOut({scope:"local"})}catch(e){}
+  user=null;profile=null;sp=null;RUN.st=null;V28.approved=null;
+  S={page:"tamil"};S.after=()=>$("app").insertAdjacentHTML("afterbegin",`<div class="notice v28-kick"><b>You have been signed out on this device.</b> Your account was opened on another phone or computer, and only one device can use an account at a time. If this was not you, log in again and tell your teacher.</div>`);
+  render();window.scrollTo(0,0);setTimeout(()=>{V28.kicked=false},5000)}
+
+ async function v28Ping(){if(!isTam())return;
+  try{const r=await db.rpc("tamil_ping");if(r.error||!r.data)return;const d=r.data;
+   if(d.elsewhere)return v28Kicked();
+   const was=V28.approved;V28.approved=!!d.approved;
+   if(was===false&&V28.approved){toast("You have been accepted. Welcome!");render()}}catch(e){}}
+ function v28Beat(){clearInterval(V28.timer);V28.timer=setInterval(()=>{if(document.visibilityState==="visible")v28Ping()},120000)}
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&isTam())v28Ping()});
+
+ /* 3. waiting room until the researcher accepts the student */
+ function v28WaitPage(){const n=(profile?.full_name||"").split(" ")[0]||"friend";
+  clearTimeout(V28.wt);V28.wt=setTimeout(function w(){if(V28.approved===false&&isTam()&&S.page==="app"){v28Ping();V28.wt=setTimeout(w,45000)}},45000);
+  return `<div class="v28-wait card"><span class="v28-wic" aria-hidden="true">${ti("clock",30)}</span>
+   <div class="eyebrow">TAMIL GENERAL ENGLISH PORTAL</div><h1>Vanakkam, ${esc(n)}!</h1>
+   <p>Your registration is received. Your teacher will <b>accept</b> it soon. Then the units, books and quizzes open here.</p>
+   <dl class="v28-dl"><div><dt>Name</dt><dd>${esc(profile?.full_name||"-")}</dd></div><div><dt>Email</dt><dd>${esc(profile?.email||user?.email||"-")}</dd></div></dl>
+   <p class="muted small">Keep this page open or come back later: it opens by itself once you are accepted. Do not register again. Remember: your password is your last name followed by your year of birth.</p>
+   <div class="actions" style="justify-content:center"><button type="button" class="primary" data-act="v28check">Check again</button><button type="button" class="outline" data-act="v28out">Sign out</button></div></div>`}
+ const _render28=render;
+ render=async function(...a){
+  if(S.page==="app"&&isTam()){
+   if(V28.approved==null){await v28Ping();if(!user||S.page!=="app")return}
+   if(!V28.timer)v28Beat();
+   if(V28.approved===false&&S.tab!=="profile"){if(typeof stopPlayer==="function")stopPlayer();buildNav();$("app").innerHTML=v28WaitPage();return}}
+  return _render28.apply(this,a)};
+
+ /* 4. locks on the student's side */
+ let GM=null,GMsrc=null;
+ const gmap=()=>{if(GMsrc!==TM.st){GMsrc=TM.st;GM={};(TM.st?.steps||[]).forEach(s=>GM[s.unit+"|"+s.step]=s)}return GM};
+ const lockOf=it=>{if(!isTam()||!TM.st?.steps||!it?.unit||!KGT.includes(it.level))return null;
+  const g=gmap()[it.unit+"|"+it.level];if(!g||g.open)return null;
+  return g.gate?`Finish ${g.wait==="Read"?"reading the unit book":g.wait} first`:"Locked. Your teacher will open it soon."};
+ const _card28=tmCard;
+ tmCard=function(it,...x){const L=lockOf(it);if(!L)return _card28.call(this,it,...x);
+  const lab=(TT[it.type]||["Task"])[0],lv=it.level&&LV[it.level]?LV[it.level][1]:"";
+  return `<div class="tmc tmc-lock" role="button" tabindex="0" aria-disabled="true" data-act="v28locked" data-m="${esc(L)}"><span class="tmc-ic c0">${ti("lock",18)}</span><span class="tmc-b"><b>${esc(it.title)}</b><small>${esc([lab,lv].filter(Boolean).join(" · "))}</small><small class="tmc-why">${esc(L)}</small></span><span class="tmc-st lock">${ti("lock",12)} Locked</span></div>`};
+ const _st28=tmStatus;
+ tmStatus=function(it){if(it?.type==="flipbook"&&it.unit&&isTam()&&TM.st?.reads){const read=TM.st.reads.includes(it.id);
+   return [read?'<span class="tmc-st ok">✓ Read</span>':'<span class="tmc-st go">Start here</span>',false]}return _st28(it)};
+ const findItem=id=>TM.st?tmItems(TM.st).find(i=>i.id===id):null;
+ const _ts28=ACT.tstart,_ts228=ACT.tstart2,_to28=ACT.topen2;
+ ACT.tstart=async function(el,...a){const L=isTam()&&lockOf(findItem(el.dataset.id));if(L)return toast(L);return _ts28.call(this,el,...a)};
+ ACT.tstart2=async function(el,...a){const L=isTam()&&lockOf(findItem(el.dataset.id));if(L){document.body.classList.remove("tsd-on");return toast(L)}return _ts228.call(this,el,...a)};
+ ACT.topen2=function(el,...a){const L=isTam()&&el.dataset.v==="task"&&lockOf(findItem(el.dataset.id));if(L){document.body.classList.remove("tsd-on");return toast(L)}return _to28.call(this,el,...a)};
+ ACT.v28locked=el=>toast(el.dataset.m);
+ const _tt28=TAB.ttasks;
+ TAB.ttasks=async(...a)=>{const r=R()||{};
+  if(r.view==="task"&&isTam()){const st=await tmLoad(),k=(st.tasks||[]).find(x=>x.id===r.id),L=k&&lockOf({unit:k.unit,level:k.level});
+   if(L)return tmShell(`<div class="card v28-lockcard">${ti("lock",28)}<h2>${esc(k.title)}</h2><p>${esc(L)}</p><button type="button" class="primary" data-act="topenunit" data-v="${esc(k.unit)}">Back to ${esc(k.unit.split(":")[0])}</button></div>`)}
+  return _tt28(...a)};
+
+ /* the unit page: "your path" from the book to the unit test */
+ const _tu28=TAB.tunits;
+ TAB.tunits=async(...a)=>{let h=await _tu28(...a);const r=R()||{};
+  if(r.view!=="unit"||!isTam()||!TM.st?.steps)return h;
+  const P=TM.st.steps.filter(s=>s.unit===r.id);if(!P.length)return h;
+  const chip=s=>{const st=s.d>=s.n?"done":s.open?"open":"lock",why=st==="done"?"Done":st==="open"?"Open now":s.gate?`Finish ${s.wait==="Read"?"reading the book":s.wait} first`:"Locked by your teacher";
+   return `<li class="v28-p ${st}" title="${esc(why)}"><span class="v28-pi">${st==="done"?"✓":st==="lock"?ti("lock",12):"●"}</span><b>${esc(s.step)}</b><em>${s.d}/${s.n}</em></li>`};
+  const next=P.find(s=>s.open&&s.d<s.n),wait=P.find(s=>s.d<s.n&&!s.open);
+  const msg=next?`Next: <b>${esc(klab(next.step))}</b>`:P.every(s=>s.d>=s.n)?"You have finished every step in this unit. Well done!":wait&&!wait.gate?`<b>${esc(wait.step)}</b> opens when your teacher unlocks it.`:"";
+  const bar=`<div class="card v28-path"><div class="v28-ph"><b>Your path in this unit</b><span class="small">${msg}</span></div><ol class="v28-steps">${P.map(chip).join("")}</ol></div>`;
+  h=h.replace('<div class="tmu-steps"',bar+'<div class="tmu-steps"');
+  P.forEach(s=>{if(!s.open&&s.d<s.n&&LV[s.step]&&s.step!=="Read")h=h.replace(`<h2>${esc(LV[s.step][1])}</h2>`,`<h2>${esc(LV[s.step][1])} <span class="v28-pill">${ti("lock",11)} Locked</span></h2>`)});
+  return h};
+
+ /* "I have finished reading" under each unit book */
+ const _det28=tmDetail;
+ tmDetail=async function(m,st){const h=await _det28(m,st);
+  if(m.section==="video"||!m.unit||!isTam())return h;
+  const read=(st?.reads||TM.st?.reads||[]).includes(m.id);
+  if(read)return h+`<div class="card v28-read done"><span class="v28-ok">✓</span><div><b>You have finished reading this book.</b><p class="muted small">Now go on with K1 in ${esc(m.unit.split(":")[0])}.</p></div><button type="button" class="primary" data-act="topenunit" data-v="${esc(m.unit)}">Go to the unit →</button></div>`;
+  setTimeout(()=>v28ReadPoll(m.id),0);
+  return h+`<div class="card v28-read" id="v28ReadBox"><div><b>Finished the book?</b><p class="muted small">Turn to the last page, then tap the button. K1 opens after this, once your teacher has unlocked it.</p></div><button type="button" class="primary" id="v28Read" data-act="v28read" data-id="${m.id}" data-u="${esc(m.unit)}" disabled>I have finished reading</button></div>`};
+ function v28ReadPoll(id){clearInterval(V28.rp);const key="llc_v28_end_"+id;
+  V28.rp=setInterval(()=>{const b=$("v28Read");if(!b){clearInterval(V28.rp);return}
+   let end=false;try{end=localStorage.getItem(key)==="1"}catch(e){}
+   try{if(!end&&BK.pf&&BK.id===id){const i=BK.pf.getCurrentPageIndex(),n=BK.n||BK.pf.getPageCount();end=n>0&&i>=n-3}
+    else if(!end&&FB.doc&&FB.id===id)end=FB.page>=FB.n-1;
+    else if(!end&&!$("bkWrap")&&!$("tmReader"))end=true}catch(e){}
+   if(end){try{localStorage.setItem(key,"1")}catch(e){}b.disabled=false;$("v28ReadBox")?.classList.add("ready");clearInterval(V28.rp)}},1000)}
+ ACT.v28read=async el=>{el.disabled=true;const r=await db.rpc("tamil_mark_read",{p_media:el.dataset.id});
+  if(r.error){el.disabled=false;return toast(r.error.message)}
+  if(TM.st){TM.st.reads=[...new Set([...(TM.st.reads||[]),el.dataset.id])];TM.st.steps=r.data||TM.st.steps}
+  const k1=(r.data||[]).find(s=>s.unit===el.dataset.u&&s.step==="K1");
+  toast(k1?.open?"Well done! K1 is open now.":"Well done! K1 opens when your teacher unlocks it.");
+  RUN.st=null;S.tab="tunits";S.r={view:"unit",id:el.dataset.u};buildNav();render();window.scrollTo(0,0)};
+ ACT.v28check=async()=>{await v28Ping();if(V28.approved===false)toast("Not accepted yet. Please wait a little and check again.")};
+ ACT.v28out=async()=>{clearTimeout(V28.wt);try{await db.auth.signOut({scope:"local"})}catch(e){}user=null;profile=null;sp=null;V28.approved=null;go("tamil")};
+
+ /* 5. researcher and professors: acceptance, K-level locks, K-level data */
+ const KL={rep:null,af:"pending",unit:null,basis:"first",lv:"all",who:"accepted",q:""};
+ const roman=u=>{const m=/Unit\s+([IVXL]+)/i.exec(u||"");if(!m)return 99;const v={I:1,V:5,X:10,L:50};let t=0,p=0;[...m[1].toUpperCase()].reverse().forEach(c=>{const x=v[c];t+=x<p?-x:x;p=Math.max(p,x)});return t};
+ const usort=(a,b)=>roman(a)-roman(b)||String(a).localeCompare(String(b));
+ const unitsOf=rep=>[...new Set(rep.items.map(i=>i.unit))].sort(usort);
+ const shortU=u=>String(u).split(":")[0].trim();
+ const niceMax=n=>Math.max(4,Math.ceil(n/4)*4);
+ const loadRep=async()=>{KL.rep=await rpc("tamil_klevel_report");return KL.rep};
+ const SEGX=[["klock","K-level locks"],["kdata","K-level data"]];
+ const segBtns=cur=>SEGX.map(x=>`<button type="button" data-act="tsec" data-v="${x[0]}" class="${cur===x[0]?"on":""}">${x[1]}</button>`).join("");
+ const segFull=cur=>`<div class="seg tm-adseg" style="margin-bottom:16px">${[["students","Students"],...SEGX,["cefr","Level test (CEFR)"],["media","Books & videos"],["tests","Quizzes & tests"],["tasks","Writing tasks"],["vocab","Words & voice"],["results","Results"]].map(x=>`<button type="button" data-act="tsec" data-v="${x[0]}" class="${cur===x[0]?"on":""}">${x[1]}</button>`).join("")}</div>`;
+ const _adm28=TAB.tamil;
+ TAB.tamil=async(...a)=>{const r=R()||{};
+  if(SEGX.some(x=>x[0]===r.ts)){let body;try{body=r.ts==="klock"?await v28Locks():await v28Data()}catch(e){body=`<div class="notice">${esc(e.message||e)}</div>`}
+   return `<div class="actions" style="margin:0 0 12px;justify-content:flex-end"><button type="button" class="outline" data-act="tventer">Open the student view</button></div>`+tmPortalHead()+segFull(r.ts)+body}
+  const h=await _adm28(...a);
+  return h.replace(/(<div class="seg tm-adseg"[^>]*>[\s\S]*?<\/button>)/,"$1"+segBtns(""))};
+
+ /* acceptance list, at the top of Students */
+ const _stu28=tmStudents;
+ tmStudents=async function(){const [h,rep]=await Promise.all([_stu28().catch(e=>`<div class="notice">${esc(v19msg(e))}</div>`),loadRep().catch(()=>null)]);return (rep?v28Accept(rep):"")+h};
+ function v28Accept(rep){const all=rep.students,pend=all.filter(s=>!s.approved),acc=all.filter(s=>s.approved),can=rep.can,need=rep.settings?.need_approval!==false;
+  const list=KL.af==="pending"?pend:KL.af==="accepted"?acc:all;
+  const row=(s,i)=>`<tr data-k="${esc(((s.name||"")+" "+(s.roll||"")+" "+(s.email||"")).toLowerCase())}">${can&&!s.approved?`<td><input type="checkbox" class="v28ck" value="${s.id}" aria-label="Select ${esc(s.name||"")}"></td>`:can?"<td></td>":""}<td>${i+1}</td><td>${esc(s.name||"")}</td><td>${esc(s.roll||"")}</td><td>${esc(s.dept||"")}</td><td>${tmYr(s.year)}</td><td>${s.mobile?esc(tmMobShow(s.mobile)):"-"}</td><td>${fmtDT(s.created)}</td>
+   <td>${s.approved?`<span class="chip c-Completed">Accepted</span>`:`<span class="chip v28-chip-wait">Waiting</span>`}</td><td>${s.logins||0}</td>
+   ${can?`<td>${s.approved?`<button type="button" class="linklike" data-act="v28acc" data-m="undo" data-id="${s.id}">Withdraw</button>`:`<button type="button" class="soft small-btn" data-act="v28acc" data-m="one" data-id="${s.id}">Accept</button>`}</td>`:""}</tr>`;
+  return `<div class="card stack v28-acc"><div class="row" style="flex-wrap:wrap;gap:10px"><div><div class="eyebrow">ACCEPTANCE</div><h3 style="margin:2px 0">${pend.length} waiting · ${acc.length} accepted</h3></div>
+   <span style="flex:1"></span><button type="button" class="outline" data-act="v28refresh">Refresh</button>${can&&pend.length?`<button type="button" class="primary" data-act="v28acc" data-m="all">Accept all waiting (${pend.length})</button>`:""}</div>
+   <p class="muted small">${need?"New Tamil students see a waiting page until you accept them. Tick students and press <b>Accept selected</b>, or accept everyone waiting at once.":"Acceptance is switched <b>off</b> (K-level locks → Settings): new students go straight in."} Each login on a new device signs the older device out; <b>Logins</b> counts how often a student has logged in.</p>
+   <div class="row" style="flex-wrap:wrap;gap:8px"><div class="seg">${[["pending",`Waiting (${pend.length})`],["accepted",`Accepted (${acc.length})`],["all",`All (${all.length})`]].map(([k,l])=>`<button type="button" data-act="v28af" data-v="${k}" class="${KL.af===k?"on":""}">${l}</button>`).join("")}</div>
+    <input id="v28q" class="v28q" type="search" placeholder="Search name, roll no or email" value="${esc(KL.q)}" aria-label="Search students">
+    ${can&&KL.af!=="accepted"&&pend.length?`<button type="button" class="soft" data-act="v28acc" data-m="sel">Accept selected</button>`:""}</div>
+   ${list.length?`<div class="tm-scroll"><table id="v28tbl"><thead><tr>${can?`<th>${KL.af!=="accepted"&&pend.length?`<input type="checkbox" data-act="v28ckall" aria-label="Select all">`:""}</th>`:""}<th>S.No</th><th>Name</th><th>Roll no</th><th>Department</th><th>Year</th><th>Mobile</th><th>Registered</th><th>Status</th><th>Logins</th>${can?"<th></th>":""}</tr></thead><tbody>${list.map(row).join("")}</tbody></table></div>`:`<div class="empty">${KL.af==="pending"?"Nobody is waiting.":"No students here yet."}</div>`}</div>`}
+ const v28Filter=()=>{const q=(KL.q||"").trim().toLowerCase();document.querySelectorAll("#v28tbl tbody tr, #v28dt tbody tr").forEach(tr=>{tr.style.display=!q||(tr.dataset.k||"").includes(q)?"":"none"})};
+ document.addEventListener("input",e=>{if(e.target?.id==="v28q"){KL.q=e.target.value;v28Filter()}});
+ Object.assign(ACT,{
+  v28af(el){KL.af=el.dataset.v;render()},
+  v28refresh(){render()},
+  v28ckall(el){document.querySelectorAll(".v28ck").forEach(c=>{if(c.closest("tr")?.style.display!=="none")c.checked=el.checked})},
+  async v28acc(el){const m=el.dataset.m;let ids=[];
+   if(m==="one"||m==="undo")ids=[el.dataset.id];
+   else if(m==="sel")ids=[...document.querySelectorAll(".v28ck:checked")].map(c=>c.value);
+   else ids=(KL.rep?.students||[]).filter(s=>!s.approved).map(s=>s.id);
+   if(!ids.length)return toast("Tick at least one student first.");
+   el.disabled=true;try{const n=await rpc("tamil_approve",{p_users:ids,p_on:m!=="undo"});toast(m==="undo"?"Acceptance withdrawn.":`${n} student${n===1?"":"s"} accepted. They can start now.`)}finally{el.disabled=false}render()}});
+
+ /* K-level locks */
+ async function v28Locks(){const rep=await loadRep(),can=rep.can,units=unitsOf(rep),G={};rep.gates.forEach(g=>G[g.unit+"|"+g.level]=g.open);
+  const C=v28Calc(rep,"first"),stu=rep.students.filter(s=>s.approved);
+  const has=(u,l)=>rep.items.some(i=>i.unit===u&&i.level===l);
+  const doneN=(u,l)=>{const I=rep.items.filter(i=>i.unit===u&&i.level===l);return stu.filter(s=>I.every(i=>C.cell(s.id,i).done)).length};
+  const cols=KGT.filter(l=>units.some(u=>has(u,l)));
+  const set=rep.settings||{},tog=(k,on,t,d)=>`<button type="button" class="v28-tog ${on?"on":""}" data-act="v28set" data-k="${k}" ${can?"":"disabled"} aria-pressed="${on}"><span class="v28-sw" aria-hidden="true"><i></i></span><span><b>${t}</b><small>${d}</small></span></button>`;
+  const cell=(u,l)=>{if(!has(u,l))return `<td class="v28-na">—</td>`;const o=!!G[u+"|"+l],n=rep.items.filter(i=>i.unit===u&&i.level===l).length;
+   return `<td><button type="button" class="v28g ${o?"on":""}" data-act="v28gate" data-u="${esc(u)}" data-l="${l}" data-o="${o?0:1}" ${can?"":"disabled"} title="${o?"Open: tap to lock":"Locked: tap to open"}">${ti(o?"check":"lock",14)}<b>${o?"Open":"Locked"}</b></button><small class="muted">${n} item${n===1?"":"s"} · ${doneN(u,l)} done</small></td>`};
+  const openCount=Object.values(G).filter(Boolean).length;
+  return `<div class="card stack"><div class="eyebrow">SETTINGS</div>${can?"":'<p class="notice small">Only the researcher can change these.</p>'}
+   <div class="v28-togs">${tog("need_approval",set.need_approval!==false,"Students need my acceptance","New registrations wait on a waiting page until you accept them (Students tab).")}
+   ${tog("sequential",set.sequential!==false,"One step after another","Read the unit book → K1 → K2 … → K6 → Unit test. A level opens only when the one before it is finished.")}
+   ${tog("one_login",set.one_login!==false,"One device at a time","A new login signs the older phone or computer out, so an account cannot be shared.")}</div></div>
+  <div class="card stack"><div class="row" style="flex-wrap:wrap;gap:8px"><div><div class="eyebrow">K-LEVEL LOCKS</div><h3 style="margin:2px 0">${openCount} open · everything else locked</h3></div><span style="flex:1"></span>
+    ${can?`<button type="button" class="outline" data-act="v28gate" data-u="*" data-l="${KGT.join(",")}" data-o="0">Lock everything</button><button type="button" class="soft" data-act="v28gate" data-u="*" data-l="${KGT.join(",")}" data-o="1">Open everything</button>`:""}</div>
+   <p class="muted small">Tap a level to open or lock it for all Tamil students. An open level still waits until each student has finished the step before it${set.sequential===false?" (switched off above)":""}. Books, videos, vocabulary, practical activities and reflection are never locked. "done" counts accepted students who finished every item in that level.</p>
+   <div class="tm-scroll"><table class="v28-gt"><thead><tr><th>Unit</th>${cols.map(l=>`<th>${esc(l)}${can?`<div class="v28-colb"><button type="button" class="linklike" data-act="v28gate" data-u="*" data-l="${l}" data-o="1">open</button> · <button type="button" class="linklike" data-act="v28gate" data-u="*" data-l="${l}" data-o="0">lock</button></div>`:""}</th>`).join("")}${can?"<th></th>":""}</tr></thead>
+   <tbody>${units.map(u=>`<tr><th scope="row"><b>${esc(shortU(u))}</b><small class="muted">${esc(u.split(":").slice(1).join(":").trim())}</small></th>${cols.map(l=>cell(u,l)).join("")}${can?`<td class="v28-rowb"><button type="button" class="linklike" data-act="v28gate" data-u="${esc(u)}" data-l="${KGT.join(",")}" data-o="1">Open all</button><button type="button" class="linklike" data-act="v28gate" data-u="${esc(u)}" data-l="${KGT.join(",")}" data-o="0">Lock all</button></td>`:""}</tr>`).join("")}</tbody></table></div></div>`}
+ Object.assign(ACT,{
+  async v28gate(el){const units=el.dataset.u==="*"?unitsOf(KL.rep||await loadRep()):[el.dataset.u],lv=el.dataset.l.split(","),on=el.dataset.o==="1";
+   el.disabled=true;try{await Promise.all(units.map(u=>rpc("tamil_set_gate",{p_unit:u,p_levels:lv,p_open:on})))}finally{el.disabled=false}
+   toast(`${lv.length>1?"Levels":lv[0]} ${on?"opened":"locked"}${units.length>1?" in every unit":""}.`);render()},
+  async v28set(el){const k=el.dataset.k,cur=(KL.rep?.settings||{})[k]!==false,a={p_need_approval:null,p_sequential:null,p_one_login:null};a["p_"+k]=!cur;
+   await rpc("tamil_set_settings",a);toast("Saved.");render()}});
+
+ /* K-level data and charts */
+ function v28Calc(rep,basis){const Q={},T={},Rd={},O={};
+  rep.quiz.forEach(([s,a,f,b,n])=>Q[s+"|"+a]={pct:basis==="best"?b:f,n});
+  rep.task.forEach(([s,k,st,sc])=>T[s+"|"+k]={st,sc});
+  rep.read.forEach(([s,m])=>Rd[s+"|"+m]=1);
+  rep.open.forEach(([s,a])=>O[s+"|"+a]=1);
+  const cell=(s,i)=>{const k=s+"|"+i.id;
+   if(i.kind==="read")return Rd[k]?{done:1,score:null}:{done:0};
+   if(i.kind==="quiz"){const q=Q[k];return q?{done:1,score:q.pct==null?null:+q.pct,tries:q.n}:{done:0,started:!!O[k]}}
+   const t=T[k];if(!t)return {done:0};if(t.st==="reviewed")return {done:1,score:t.sc==null?null:t.sc*10};if(t.st==="submitted")return {done:1,score:null,wait:1};return {done:0,started:1}};
+  const agg=(s,I)=>{let d=0,st=0,sc=[],wait=0;I.forEach(i=>{const c=cell(s,i);if(c.done)d++;else if(c.started)st++;if(c.score!=null)sc.push(c.score);if(c.wait)wait++});
+   return {n:I.length,d,started:st,wait,avg:sc.length?mean(sc):null,status:!I.length?"na":d===I.length?"done":d||st?"part":"none"}};
+  return {cell,agg}}
+ const band=v=>v==null?"":v<40?"b0":v<60?"b1":v<80?"b2":"b3";
+ async function v28Data(){const rep=await loadRep(),units=unitsOf(rep);if(KL.unit==null||(KL.unit!=="all"&&!units.includes(KL.unit)))KL.unit=units[0]||"all";
+  const items=rep.items.filter(i=>KL.unit==="all"||i.unit===KL.unit);
+  const stu=rep.students.filter(s=>KL.who==="all"||s.approved);
+  const C=v28Calc(rep,KL.basis);
+  const lvls=KST.filter(l=>items.some(i=>i.level===l)),kl=lvls.filter(l=>l!=="Read");
+  const I=l=>items.filter(i=>i.level===l);
+  const A={};stu.forEach(s=>{A[s.id]={};lvls.forEach(l=>A[s.id][l]=C.agg(s.id,I(l)))});
+  const N=stu.length;
+  const lvStat=l=>{const rows=stu.map(s=>A[s.id][l]),sc=rows.map(r=>r.avg).filter(v=>v!=null);
+   return {done:rows.filter(r=>r.status==="done").length,part:rows.filter(r=>r.status==="part").length,none:rows.filter(r=>r.status==="none").length,avg:sc.length?mean(sc):null,
+    bands:[0,1,2,3].map(b=>sc.filter(v=>band(v)==="b"+b).length)}};
+  const LS={};lvls.forEach(l=>LS[l]=lvStat(l));
+  const overall=s=>{const v=kl.map(l=>A[s.id][l].avg).filter(x=>x!=null);return v.length?mean(v):null};
+  const started=stu.filter(s=>kl.some(l=>A[s.id][l].d>0)).length,finished=stu.filter(s=>kl.length&&kl.every(l=>A[s.id][l].status==="done")).length;
+  const allAvg=(()=>{const v=stu.map(overall).filter(x=>x!=null);return v.length?mean(v):null})();
+  const pend=rep.students.filter(s=>!s.approved).length;
+  const filt=`<div class="card v28-filt"><label>Unit<select data-chg="v28f" data-k="unit"><option value="all">All units</option>${units.map(u=>`<option value="${esc(u)}" ${KL.unit===u?"selected":""}>${esc(u)}</option>`).join("")}</select></label>
+   <label>Quiz score<select data-chg="v28f" data-k="basis"><option value="first" ${KL.basis==="first"?"selected":""}>First attempt</option><option value="best" ${KL.basis==="best"?"selected":""}>Best attempt</option></select></label>
+   <label>Students<select data-chg="v28f" data-k="who"><option value="accepted" ${KL.who==="accepted"?"selected":""}>Accepted only</option><option value="all" ${KL.who==="all"?"selected":""}>Everyone registered</option></select></label>
+   <button type="button" class="outline" data-act="v28refresh">Refresh</button></div>`;
+  if(!N)return filt+`<div class="empty">No ${KL.who==="accepted"?"accepted ":""}Tamil students yet.${pend?` ${pend} waiting for acceptance (Students tab).`:""}</div>`;
+  const kpi=`<div class="statrow v28-kpi"><div class="card stat"><b>${N}</b><span>Students${pend&&KL.who==="accepted"?` · ${pend} waiting`:""}</span></div><div class="card stat"><b>${started}</b><span>Started the K levels</span></div><div class="card stat"><b>${finished}</b><span>Finished every K level</span></div><div class="card stat"><b>${allAvg==null?"–":Math.round(allAvg)+"%"}</b><span>Average K-level score</span></div></div>`;
+  const ch1=kl.length?barChart(kl,[{name:"Average score %",vals:kl.map(l=>LS[l].avg==null?null:Math.round(LS[l].avg)),color:"#13A99B"},{name:"Students who finished %",vals:kl.map(l=>Math.round(100*LS[l].done/N)),color:"#9aa4d6"}]):"";
+  const mx=niceMax(N);
+  const ch2=barChart(lvls,[{name:"Finished",vals:lvls.map(l=>LS[l].done),color:"#13A99B"},{name:"In progress",vals:lvls.map(l=>LS[l].part),color:"#F2A541"},{name:"Not started",vals:lvls.map(l=>LS[l].none),color:"#c9cfdf"}],{max:mx});
+  const bmx=niceMax(Math.max(1,...kl.flatMap(l=>LS[l].bands)));
+  const ch3=kl.length?barChart(kl,[["0–39%","#E4572E"],["40–59%","#F2A541"],["60–79%","#9aa4d6"],["80–100%","#13A99B"]].map(([n,c],b)=>({name:n,color:c,vals:kl.map(l=>LS[l].bands[b])})),{max:bmx}):"";
+  // unit x level grid
+  const grid=`<div class="tm-scroll"><table class="v28-heat"><thead><tr><th>Unit</th>${kl.map(l=>`<th>${esc(l)}</th>`).join("")}</tr></thead><tbody>${(KL.unit==="all"?units:[KL.unit]).map(u=>`<tr><th scope="row">${esc(shortU(u))}</th>${kl.map(l=>{const J=rep.items.filter(i=>i.unit===u&&i.level===l);if(!J.length)return '<td class="v28-na">—</td>';
+    const R2=stu.map(s=>C.agg(s.id,J)),sc=R2.map(r=>r.avg).filter(v=>v!=null),av=sc.length?mean(sc):null,dn=R2.filter(r=>r.status==="done").length;
+    return `<td class="v28-h ${band(av)}"><b>${av==null?"–":Math.round(av)+"%"}</b><small>${dn}/${N} done</small></td>`}).join("")}</tr>`).join("")}</tbody></table></div>`;
+  // the student table (all levels, or one level item by item)
+  const lv=KL.lv!=="all"&&lvls.includes(KL.lv)?KL.lv:"all";
+  const lvSeg=`<div class="seg v28-lvseg">${[["all","All levels"],...lvls.map(l=>[l,l])].map(([k,t])=>`<button type="button" data-act="v28lv" data-v="${esc(k)}" class="${lv===k?"on":""}">${esc(t)}</button>`).join("")}</div>`;
+  const cellH=a=>a.status==="na"?'<td class="v28-na">—</td>':a.avg!=null?`<td class="v28-h ${band(a.avg)}" title="${a.d}/${a.n} done"><b>${Math.round(a.avg)}%</b>${a.d<a.n?`<small>${a.d}/${a.n}</small>`:""}</td>`
+   :a.status==="done"?`<td class="v28-h done" title="Done${a.wait?", waiting for your review":""}">✓${a.wait?"<small>to review</small>":""}</td>`:a.status==="part"?`<td class="v28-h part">${a.d}/${a.n}</td>`:'<td class="v28-h none">·</td>';
+  const icell=(s,i)=>{const c=C.cell(s.id,i);return c.score!=null?`<td class="v28-h ${band(c.score)}"><b>${Math.round(c.score)}%</b>${c.tries>1?`<small>${c.tries} tries</small>`:""}</td>`:c.done?`<td class="v28-h done">✓${c.wait?"<small>to review</small>":""}</td>`:c.started?'<td class="v28-h part">started</td>':'<td class="v28-h none">·</td>'};
+  const LI=lv==="all"?[]:I(lv);
+  const key=s=>esc(((s.name||"")+" "+(s.roll||"")).toLowerCase());
+  const head=lv==="all"?`<th>S.No</th><th>Name</th><th>Roll no</th>${lvls.map(l=>`<th>${esc(l)}</th>`).join("")}<th>Average</th>`
+   :`<th>S.No</th><th>Name</th><th>Roll no</th>${LI.map(i=>`<th title="${esc(i.title)}">${esc(KL.unit==="all"?shortU(i.unit)+": ":"")}${esc(i.title.length>28?i.title.slice(0,26)+"…":i.title)}</th>`).join("")}<th>${esc(lv)} average</th>`;
+  const body=stu.map((s,x)=>lv==="all"?`<tr data-k="${key(s)}"><td>${x+1}</td><td>${esc(s.name||"")}</td><td>${esc(s.roll||"")}</td>${lvls.map(l=>cellH(A[s.id][l])).join("")}<td><b>${overall(s)==null?"–":Math.round(overall(s))+"%"}</b></td></tr>`
+   :`<tr data-k="${key(s)}"><td>${x+1}</td><td>${esc(s.name||"")}</td><td>${esc(s.roll||"")}</td>${LI.map(i=>icell(s,i)).join("")}<td><b>${A[s.id][lv].avg==null?"–":Math.round(A[s.id][lv].avg)+"%"}</b></td></tr>`).join("");
+  const notDone=lv==="all"?"":(()=>{const L2=stu.filter(s=>A[s.id][lv].status!=="done");return L2.length?`<details class="v28-nd"><summary>${L2.length} student${L2.length===1?"":"s"} not finished with ${esc(lv)}</summary><p class="small">${L2.map(s=>esc(s.name||s.roll||"")).join(", ")}</p></details>`:`<p class="small">Every student has finished ${esc(lv)}.</p>`})();
+  // CSV
+  TM.csv.klevels={name:`tamil_k_levels_${KL.unit==="all"?"all_units":shortU(KL.unit).replace(/\s+/g,"_")}_${KL.basis}.csv`,
+   head:["S.No","Name","Roll no","Department","Year","Accepted",...lvls.flatMap(l=>[`${l} done`,`${l} of`,`${l} score %`]),"K average %"],
+   rows:stu.map((s,x)=>[x+1,s.name,s.roll,s.dept,tmYr(s.year),s.approved?"yes":"no",...lvls.flatMap(l=>{const a=A[s.id][l];return [a.d,a.n,a.avg==null?"":a.avg.toFixed(1)]}),overall(s)==null?"":overall(s).toFixed(1)])};
+  const IT=items.filter(i=>i.kind!=="read");
+  TM.csv.kitems={name:`tamil_k_level_items_${KL.basis}.csv`,head:["S.No","Name","Roll no","Unit","Level","Item","Type","Status","Score %","Attempts"],
+   rows:stu.flatMap((s,x)=>IT.map(i=>{const c=C.cell(s.id,i);return [x+1,s.name,s.roll,i.unit,i.level,i.title,i.kind==="quiz"?"Quiz/test":"Writing task",c.done?(c.wait?"submitted, not reviewed":"done"):c.started?"started":"not started",c.score==null?"":c.score.toFixed(1),c.tries||""]}))};
+  return filt+kpi+`<div class="chartgrid v28-charts">
+   ${ch1?`<div class="card"><h3>Average score at each K level</h3><p class="muted small">Quizzes: ${KL.basis==="best"?"best":"first"} attempt. Writing tasks: your score out of 10 × 10 (only reviewed tasks).</p>${ch1}</div>`:""}
+   <div class="card"><h3>Where the students are</h3><p class="muted small">Students who finished every item at each step, are part-way, or have not started.</p>${ch2}</div>
+   ${ch3?`<div class="card"><h3>Score bands at each K level</h3><p class="muted small">Number of students in each band.</p>${ch3}</div>`:""}
+   <div class="card"><h3>Units × K levels</h3><p class="muted small">Average score and how many finished.</p>${grid}<div class="v28-key"><span class="v28-h b0">0–39</span><span class="v28-h b1">40–59</span><span class="v28-h b2">60–79</span><span class="v28-h b3">80–100</span><span class="v28-h done">✓ done, no score yet</span></div></div></div>
+  <div class="card stack"><div class="row" style="flex-wrap:wrap;gap:8px"><h3 style="margin:0">Students at each level</h3><span style="flex:1"></span><button type="button" class="soft" data-act="tcsv" data-k="klevels">Download CSV (levels)</button><button type="button" class="outline" data-act="tcsv" data-k="kitems">Download CSV (every item)</button></div>
+   ${lvSeg}<input id="v28q" class="v28q" type="search" placeholder="Search name or roll no" value="${esc(KL.q)}" aria-label="Search students">${notDone}
+   <div class="tm-scroll"><table id="v28dt" class="v28-dt"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
+   <p class="muted small">✓ done (writing waiting for your review) · 2/3 part-way · · not started · — nothing at this level in the chosen unit.</p></div>`}
+ CHG.v28f=el=>{KL[el.dataset.k]=el.value;render()};
+ ACT.v28lv=el=>{KL.lv=el.dataset.v;render()};
+ const _after28=()=>{if(KL.q)v28Filter()};
+ const _r2=render;render=async function(...a){const x=await _r2.apply(this,a);if(S.page==="app"&&S.tab==="tamil")_after28();return x};
+}
+
 (async function init(){
  if(!db){$("app").innerHTML='<div class="notice">Could not load the Supabase library. Check your internet connection.</div>';return}
  try{await loadUser()}catch(e){console.error(e)}
